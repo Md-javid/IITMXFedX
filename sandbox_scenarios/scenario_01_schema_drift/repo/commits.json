@@ -1,0 +1,12 @@
+{
+  "commits": [
+    {
+      "sha": "e41b9c20f8a1d32211ab",
+      "timestamp": "2026-12-16T08:08:30Z",
+      "author": "upstream-producer-ci",
+      "message": "chore(schema): rename package_weight_kg to gross_weight_kilograms and stringify declared_value",
+      "files_changed": ["schemas/shipment_event.avsc"],
+      "diff": "--- a/schemas/shipment_event.avsc\n+++ b/schemas/shipment_event.avsc\n- {\"name\": \"package_weight_kg\", \"type\": \"double\"}\n- {\"name\": \"declared_value\", \"type\": \"double\"}\n+ {\"name\": \"gross_weight_kilograms\", \"type\": \"double\"}\n+ {\"name\": \"declared_value\", \"type\": \"string\"}"
+    }
+  ]
+}

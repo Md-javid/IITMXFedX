@@ -1,0 +1,266 @@
+{
+  "run_id": "run-bf9a2cc6",
+  "incident_id": "INC-2026-0303",
+  "started_at": "2026-12-16T19:56:40.742129+00:00",
+  "completed_at": "2026-12-16T19:56:40.786159+00:00",
+  "status": "PENDING_HUMAN_APPROVAL",
+  "stage_events": [
+    {
+      "stage": "stage_1_detect",
+      "timestamp": "2026-12-16T19:56:40.744926+00:00",
+      "summary": "Classified signal as TRUE_INCIDENT | domain=sql_or_transformation_error | severity=P2",
+      "details": {
+        "signal_id": "INC-2026-0303",
+        "classification": "TRUE_INCIDENT",
+        "is_true_incident": true,
+        "failure_domain": "sql_or_transformation_error",
+        "secondary_domains": [
+          "gcp_service_degradation_or_misconfiguration"
+        ],
+        "severity": "P2",
+        "rationale": "Signal indicates an active anomaly affecting 'route-efficiency-mart' in 'production' with primary domain alignment 'sql_or_transformation_error'. Proceeding to iterative read-only hypothesis verification.",
+        "initial_confidence": 0.78,
+        "indicators_observed": [
+          "Active failure/error descriptors detected in alert payload.",
+          "Non-zero error_rate reported (1.0)."
+        ],
+        "recommended_first_checks": [
+          "logs_tool",
+          "repo_git_tool",
+          "metrics_tool",
+          "schema_registry_tool"
+        ]
+      }
+    },
+    {
+      "stage": "stage_2_investigate",
+      "timestamp": "2026-12-16T19:56:40.782831+00:00",
+      "summary": "Completed 3 investigation step(s) across ['logs_tool', 'repo_git_tool', 'metrics_tool']; converged=True (converged_high_confidence_corroborated).",
+      "details": {
+        "stop_reason": "converged_high_confidence_corroborated",
+        "converged": true,
+        "missing_sources": [],
+        "conflicting_signals": false
+      }
+    },
+    {
+      "stage": "stage_3_diagnose",
+      "timestamp": "2026-12-16T19:56:40.784731+00:00",
+      "summary": "Diagnosed domain=sql_or_transformation_error | true_incident=True | confidence=0.95 (HIGH_CONFIDENCE)",
+      "details": {
+        "root_cause_evidence_ids": [
+          "EV-002",
+          "EV-003",
+          "EV-001",
+          "EV-004"
+        ],
+        "citation_verification": {
+          "total_citations_checked": 16,
+          "valid_citations": 16,
+          "invalid_citations_removed": [],
+          "unverified_claims_flagged": [],
+          "all_claims_cited": true
+        }
+      }
+    },
+    {
+      "stage": "stage_4_recommend",
+      "timestamp": "2026-12-16T19:56:40.786159+00:00",
+      "summary": "Prepared 2 advisory (non-executed) remediation step(s); risk=LOW.",
+      "details": {
+        "advisory_only": true
+      }
+    },
+    {
+      "stage": "stage_5_package_and_halt",
+      "timestamp": "2026-12-16T19:56:40.973521+00:00",
+      "summary": "Emitted Approval Package PKG-INC-2026-0303-run-bf9a2cc6 (rev 1) and HALTED at status=PENDING_HUMAN_APPROVAL (auto_executed=False).",
+      "details": {
+        "run_dir": "outputs/INC-2026-0303_run-bf9a2cc6",
+        "approval_package_json": "outputs/INC-2026-0303_run-bf9a2cc6/approval_package.json",
+        "incident_report_md": "outputs/INC-2026-0303_run-bf9a2cc6/incident_report.md",
+        "incident_report_html": "outputs/INC-2026-0303_run-bf9a2cc6/incident_report.html",
+        "trace_json": "outputs/INC-2026-0303_run-bf9a2cc6/trace.json",
+        "trace_log": "outputs/INC-2026-0303_run-bf9a2cc6/trace.log",
+        "usage_declaration_json": "outputs/INC-2026-0303_run-bf9a2cc6/usage_declaration.json"
+      }
+    }
+  ],
+  "investigation_steps": [
+    {
+      "step_number": 1,
+      "thought": "Testing leading hypothesis H-01 (sql_or_transformation_error, conf=0.68) by querying read-only 'logs_tool' for corroborating or refuting evidence.",
+      "selected_tool": "logs_tool",
+      "tool_params": {
+        "service": "route-efficiency-mart",
+        "limit": 50
+      },
+      "evidence_ids_collected": [
+        "EV-001"
+      ],
+      "masked_snippet": "EV-001: Retrieved 3 log entries (2 ERROR/FATAL, 0 WARN) from dbt_runner.jsonl.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.68,
+          "new_confidence": 0.92,
+          "new_status": "SUPPORTED",
+          "reason": "Log error signatures align with sql_or_transformation_error (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.35,
+          "new_confidence": 0.47,
+          "new_status": "INVESTIGATING",
+          "reason": "Log error signatures align with gcp_service_degradation_or_misconfiguration (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-03",
+          "previous_confidence": 0.25,
+          "new_confidence": 0.02,
+          "new_status": "REFUTED",
+          "reason": "Logs show 2 active ERROR/FATAL entries (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 11.7,
+      "timestamp": "2026-12-16T19:56:40.757180+00:00"
+    },
+    {
+      "step_number": 2,
+      "thought": "Testing leading hypothesis H-01 (sql_or_transformation_error, conf=0.92) by querying read-only 'repo_git_tool' for corroborating or refuting evidence.",
+      "selected_tool": "repo_git_tool",
+      "tool_params": {
+        "action": "inspect"
+      },
+      "evidence_ids_collected": [
+        "EV-002",
+        "EV-003"
+      ],
+      "masked_snippet": "EV-002: Retrieved 1 recent git commit(s) and diffs. | EV-003: Read 1 repository source/SQL file(s): models/route_efficiency_daily.sql.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.92,
+          "new_confidence": 0.98,
+          "new_status": "SUPPORTED",
+          "reason": "Recent SQL commit a7f3c91d directly modifies transformation logic (EV-002). SQL file 'models/route_efficiency_daily.sql' performs unguarded division matching log error (EV-003).",
+          "cited_evidence_ids": [
+            "EV-002",
+            "EV-003"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 16.3,
+      "timestamp": "2026-12-16T19:56:40.773800+00:00"
+    },
+    {
+      "step_number": 3,
+      "thought": "Testing leading hypothesis H-01 (sql_or_transformation_error, conf=0.98) by querying read-only 'metrics_tool' for corroborating or refuting evidence.",
+      "selected_tool": "metrics_tool",
+      "tool_params": {
+        "service": "route-efficiency-mart"
+      },
+      "evidence_ids_collected": [
+        "EV-004"
+      ],
+      "masked_snippet": "EV-004: Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.98,
+          "new_confidence": 0.98,
+          "new_status": "SUPPORTED",
+          "reason": "Updated confidence 0.98 -> 0.98 from step 3 evidence.",
+          "cited_evidence_ids": [
+            "EV-004"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.47,
+          "new_confidence": 0.53,
+          "new_status": "INVESTIGATING",
+          "reason": "Updated confidence 0.47 -> 0.53 from step 3 evidence.",
+          "cited_evidence_ids": [
+            "EV-004"
+          ]
+        },
+        {
+          "hypothesis_id": "H-03",
+          "previous_confidence": 0.02,
+          "new_confidence": 0.02,
+          "new_status": "REFUTED",
+          "reason": "Metrics show 1 sustained threshold breach(es) (EV-004).",
+          "cited_evidence_ids": [
+            "EV-004"
+          ]
+        }
+      ],
+      "decision": "CONVERGED_STOP",
+      "latency_ms": 9.18,
+      "timestamp": "2026-12-16T19:56:40.782831+00:00"
+    }
+  ],
+  "security_events": [],
+  "evidence_summaries": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T11:30:05Z",
+      "summary": "Retrieved 3 log entries (2 ERROR/FATAL, 0 WARN) from dbt_runner.jsonl.",
+      "snippet": "[2026-12-16T11:30:05Z] [INFO] [route-efficiency-mart] Running dbt model models/route_efficiency_daily.sql against analytics_ops.shipments_hourly\n[2026-12-16T11:31:18Z] [ERROR] [route-efficiency-mart] BigQuery SQL execution failed: Division by zero: 1420.5 / 0 while evaluating expression total_fuel_cost_usd / total_bill... [truncated]",
+      "content_sha256": "e0e69034ecf8be00f529cd3861518be88e836302b0aeb5e2ad90350630612006",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "git_commit_history",
+      "timestamp": "2026-12-16T11:18:10Z",
+      "summary": "Retrieved 1 recent git commit(s) and diffs.",
+      "snippet": "Commit a7f3c91d8e | 2026-12-16T11:18:10Z | author=analytics-eng-bot | msg=refactor(sql): simplify cost-per-mile calculation in route_efficiency_daily.sql\n  files_changed=['models/route_efficiency_daily.sql']\n  diff:\n--- a/models/route_efficiency_daily.sql\n+++ b/models/route_efficiency_daily.sql\n-    SAFE_DIVIDE(total_f... [truncated]",
+      "content_sha256": "3aefcc6c9144577d5467284c2feef7f5f464ed752fed0a2ab331f5149162fed2",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "repository_source_files",
+      "timestamp": null,
+      "summary": "Read 1 repository source/SQL file(s): models/route_efficiency_daily.sql.",
+      "snippet": "--- FILE: models/route_efficiency_daily.sql ---\n-- Daily route efficiency transformation model\nSELECT\n    route_date,\n    hub_id,\n    route_id,\n    total_fuel_cost_usd,\n    total_billable_miles,\n    total_fuel_cost_usd / total_billable_miles AS cost_per_mile\nFROM analytics_ops.shipments_hourly\nWHERE route_date >= CURRE... [truncated]",
+      "content_sha256": "8251c09a357335683900fe6fd883ea41a1ecb31fb712d24ebccd2b784b2a8e55",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-004",
+      "tool_name": "metrics_tool",
+      "source_system": "cloud_monitoring_sandbox",
+      "artifact_type": "metric_timeseries",
+      "timestamp": "2026-12-16T09:30:00Z",
+      "summary": "Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).",
+      "snippet": "Metric dbt_model_failure_rate (service=route-efficiency-mart, unit=ratio): baseline=0.0, peak=1.0, latest=1.0, threshold=0.01, state=SUSTAINED_BREACH, window=[2026-12-16T09:30:00Z .. 2026-12-16T11:31:00Z]. Model failed on first run after commit a7f3c91d deployed at 11:18Z.",
+      "content_sha256": "272535d9ef191f72eb2e1094144d03dc00f893c46d5a8d7ba3d5c05f676cd367",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ]
+}

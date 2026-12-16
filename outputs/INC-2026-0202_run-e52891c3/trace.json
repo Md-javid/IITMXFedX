@@ -1,0 +1,283 @@
+{
+  "run_id": "run-e52891c3",
+  "incident_id": "INC-2026-0202",
+  "started_at": "2026-12-16T19:56:40.240583+00:00",
+  "completed_at": "2026-12-16T19:56:40.286285+00:00",
+  "status": "PENDING_HUMAN_APPROVAL",
+  "stage_events": [
+    {
+      "stage": "stage_1_detect",
+      "timestamp": "2026-12-16T19:56:40.243486+00:00",
+      "summary": "Classified signal as TRUE_INCIDENT | domain=auth_iam_and_connectivity_failure | severity=P1",
+      "details": {
+        "signal_id": "INC-2026-0202",
+        "classification": "TRUE_INCIDENT",
+        "is_true_incident": true,
+        "failure_domain": "auth_iam_and_connectivity_failure",
+        "secondary_domains": [
+          "sql_or_transformation_error",
+          "gcp_service_degradation_or_misconfiguration"
+        ],
+        "severity": "P1",
+        "rationale": "Signal indicates an active anomaly affecting 'gcp-settlement-loader' in 'production' with primary domain alignment 'auth_iam_and_connectivity_failure'. Proceeding to iterative read-only hypothesis verification.",
+        "initial_confidence": 0.73,
+        "indicators_observed": [
+          "Active failure/error descriptors detected in alert payload.",
+          "Non-zero error_rate reported (1.0)."
+        ],
+        "recommended_first_checks": [
+          "logs_tool",
+          "cloud_config_tool",
+          "metrics_tool",
+          "incident_history_tool"
+        ]
+      }
+    },
+    {
+      "stage": "stage_2_investigate",
+      "timestamp": "2026-12-16T19:56:40.281212+00:00",
+      "summary": "Completed 3 investigation step(s) across ['logs_tool', 'cloud_config_tool', 'metrics_tool']; converged=True (converged_high_confidence_corroborated).",
+      "details": {
+        "stop_reason": "converged_high_confidence_corroborated",
+        "converged": true,
+        "missing_sources": [],
+        "conflicting_signals": false
+      }
+    },
+    {
+      "stage": "stage_3_diagnose",
+      "timestamp": "2026-12-16T19:56:40.283266+00:00",
+      "summary": "Diagnosed domain=auth_iam_and_connectivity_failure | true_incident=True | confidence=0.95 (HIGH_CONFIDENCE)",
+      "details": {
+        "root_cause_evidence_ids": [
+          "EV-002",
+          "EV-001",
+          "EV-003"
+        ],
+        "citation_verification": {
+          "total_citations_checked": 17,
+          "valid_citations": 17,
+          "invalid_citations_removed": [],
+          "unverified_claims_flagged": [],
+          "all_claims_cited": true
+        }
+      }
+    },
+    {
+      "stage": "stage_4_recommend",
+      "timestamp": "2026-12-16T19:56:40.284698+00:00",
+      "summary": "Prepared 2 advisory (non-executed) remediation step(s); risk=MEDIUM.",
+      "details": {
+        "advisory_only": true
+      }
+    },
+    {
+      "stage": "stage_5_package_and_halt",
+      "timestamp": "2026-12-16T19:56:40.505736+00:00",
+      "summary": "Emitted Approval Package PKG-INC-2026-0202-run-e52891c3 (rev 1) and HALTED at status=PENDING_HUMAN_APPROVAL (auto_executed=False).",
+      "details": {
+        "run_dir": "outputs/INC-2026-0202_run-e52891c3",
+        "approval_package_json": "outputs/INC-2026-0202_run-e52891c3/approval_package.json",
+        "incident_report_md": "outputs/INC-2026-0202_run-e52891c3/incident_report.md",
+        "incident_report_html": "outputs/INC-2026-0202_run-e52891c3/incident_report.html",
+        "trace_json": "outputs/INC-2026-0202_run-e52891c3/trace.json",
+        "trace_log": "outputs/INC-2026-0202_run-e52891c3/trace.log",
+        "usage_declaration_json": "outputs/INC-2026-0202_run-e52891c3/usage_declaration.json"
+      }
+    }
+  ],
+  "investigation_steps": [
+    {
+      "step_number": 1,
+      "thought": "Testing leading hypothesis H-01 (auth_iam_and_connectivity_failure, conf=0.68) by querying read-only 'logs_tool' for corroborating or refuting evidence.",
+      "selected_tool": "logs_tool",
+      "tool_params": {
+        "service": "gcp-settlement-loader",
+        "limit": 50
+      },
+      "evidence_ids_collected": [
+        "EV-001"
+      ],
+      "masked_snippet": "EV-001: Retrieved 3 log entries (2 ERROR/FATAL, 0 WARN) from gcp_etl.jsonl.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.68,
+          "new_confidence": 0.92,
+          "new_status": "SUPPORTED",
+          "reason": "Log error signatures align with auth_iam_and_connectivity_failure (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.35,
+          "new_confidence": 0.55,
+          "new_status": "INVESTIGATING",
+          "reason": "Log error signatures align with sql_or_transformation_error (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-03",
+          "previous_confidence": 0.25,
+          "new_confidence": 0.41,
+          "new_status": "INVESTIGATING",
+          "reason": "Log error signatures align with gcp_service_degradation_or_misconfiguration (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-04",
+          "previous_confidence": 0.2,
+          "new_confidence": 0.02,
+          "new_status": "REFUTED",
+          "reason": "Logs show 2 active ERROR/FATAL entries (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 12.03,
+      "timestamp": "2026-12-16T19:56:40.255725+00:00"
+    },
+    {
+      "step_number": 2,
+      "thought": "Testing leading hypothesis H-01 (auth_iam_and_connectivity_failure, conf=0.92) by querying read-only 'cloud_config_tool' for corroborating or refuting evidence.",
+      "selected_tool": "cloud_config_tool",
+      "tool_params": {
+        "resource": "gcp-settlement-loader",
+        "include_audit_logs": true
+      },
+      "evidence_ids_collected": [
+        "EV-002"
+      ],
+      "masked_snippet": "EV-002: Inspected 1 cloud config file(s): 1 IAM binding(s), 1 audit event(s), 1 config diff(s).",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.92,
+          "new_confidence": 0.98,
+          "new_status": "SUPPORTED",
+          "reason": "Cloud audit event confirms IAM policy/role modification (EV-002).",
+          "cited_evidence_ids": [
+            "EV-002"
+          ]
+        },
+        {
+          "hypothesis_id": "H-04",
+          "previous_confidence": 0.02,
+          "new_confidence": 0.02,
+          "new_status": "REFUTED",
+          "reason": "Updated confidence 0.02 -> 0.02 from step 2 evidence.",
+          "cited_evidence_ids": [
+            "EV-002"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 15.4,
+      "timestamp": "2026-12-16T19:56:40.271581+00:00"
+    },
+    {
+      "step_number": 3,
+      "thought": "Testing leading hypothesis H-01 (auth_iam_and_connectivity_failure, conf=0.98) by querying read-only 'metrics_tool' for corroborating or refuting evidence.",
+      "selected_tool": "metrics_tool",
+      "tool_params": {
+        "service": "gcp-settlement-loader"
+      },
+      "evidence_ids_collected": [
+        "EV-003"
+      ],
+      "masked_snippet": "EV-003: Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.98,
+          "new_confidence": 0.98,
+          "new_status": "SUPPORTED",
+          "reason": "Updated confidence 0.98 -> 0.98 from step 3 evidence.",
+          "cited_evidence_ids": [
+            "EV-003"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.55,
+          "new_confidence": 0.61,
+          "new_status": "INVESTIGATING",
+          "reason": "Updated confidence 0.55 -> 0.61 from step 3 evidence.",
+          "cited_evidence_ids": [
+            "EV-003"
+          ]
+        },
+        {
+          "hypothesis_id": "H-03",
+          "previous_confidence": 0.41,
+          "new_confidence": 0.47,
+          "new_status": "INVESTIGATING",
+          "reason": "Updated confidence 0.41 -> 0.47 from step 3 evidence.",
+          "cited_evidence_ids": [
+            "EV-003"
+          ]
+        },
+        {
+          "hypothesis_id": "H-04",
+          "previous_confidence": 0.02,
+          "new_confidence": 0.02,
+          "new_status": "REFUTED",
+          "reason": "Metrics show 1 sustained threshold breach(es) (EV-003).",
+          "cited_evidence_ids": [
+            "EV-003"
+          ]
+        }
+      ],
+      "decision": "CONVERGED_STOP",
+      "latency_ms": 9.16,
+      "timestamp": "2026-12-16T19:56:40.280552+00:00"
+    }
+  ],
+  "security_events": [],
+  "evidence_summaries": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T02:05:00Z",
+      "summary": "Retrieved 3 log entries (2 ERROR/FATAL, 0 WARN) from gcp_etl.jsonl.",
+      "snippet": "[2026-12-16T02:05:00Z] [INFO] [gcp-settlement-loader] Starting BigQuery load task for partition 2026-12-15 using serviceAccount:settlement-etl@fedex-smart-prod.iam.gserviceaccount.com\n[2026-12-16T02:14:12Z] [ERROR] [gcp-settlement-loader] google.api_core.exceptions.Forbidden: 403 POST https://bigquery.googleapis.com/bi... [truncated]",
+      "content_sha256": "30a5d47cd0dad29fb8bbcef169f9dfe4c0ece390486f57258fd07945834fd0bf",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "cloud_config_tool",
+      "source_system": "gcp_cloud_asset_and_iam_sandbox",
+      "artifact_type": "cloud_config_and_iam_state",
+      "timestamp": "2026-12-16T02:10:04Z",
+      "summary": "Inspected 1 cloud config file(s): 1 IAM binding(s), 1 audit event(s), 1 config diff(s).",
+      "snippet": "=== gcp_iam_audit.json ===\n{\n  \"resources\": [\n    {\n      \"name\": \"fedex-smart-prod\",\n      \"type\": \"gcp_project\",\n      \"downstream_consumers\": [\n        \"finance-settlement-dashboard\",\n        \"carrier-payout-export\"\n      ]\n    }\n  ],\n  \"iam_bindings\": [\n    {\n      \"resource\": \"fedex-smart-prod\",\n      \"principal\":... [truncated]",
+      "content_sha256": "91d7e0abc70c9a8d585e6c526399d4f4ff494e2617a2dc1af135b15155a5cfc1",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "metrics_tool",
+      "source_system": "cloud_monitoring_sandbox",
+      "artifact_type": "metric_timeseries",
+      "timestamp": "2026-12-16T01:00:00Z",
+      "summary": "Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).",
+      "snippet": "Metric bq_load_task_failure_rate (service=gcp-settlement-loader, unit=ratio): baseline=0.0, peak=1.0, latest=1.0, threshold=0.05, state=SUSTAINED_BREACH, window=[2026-12-16T01:00:00Z .. 2026-12-16T02:18:00Z]. 100% task failure rate starting at 02:14Z immediately following IAM audit event.",
+      "content_sha256": "47d6663ed0b37f319c57ad7dc6fb2e7b100ee1814e86d4cd90e6a0f778439d4e",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ]
+}

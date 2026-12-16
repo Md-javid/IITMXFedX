@@ -1,0 +1,38 @@
+{
+  "subjects": [
+    {
+      "subject": "prod.shipment.events.v2-value",
+      "compatibility_mode": "NONE",
+      "owner": "shipment-producer-team",
+      "consumers": [
+        "shipment-events-ingestor",
+        "eta-prediction-feature-store",
+        "billing-reconciliation-job"
+      ],
+      "versions": [
+        {
+          "version": 4,
+          "updated_at": "2026-11-20T14:00:00Z",
+          "fields": {
+            "tracking_id": "string",
+            "hub_code": "string",
+            "package_weight_kg": "double",
+            "declared_value": "double",
+            "event_ts": "timestamp"
+          }
+        },
+        {
+          "version": 5,
+          "updated_at": "2026-12-16T08:09:45Z",
+          "fields": {
+            "tracking_id": "string",
+            "hub_code": "string",
+            "gross_weight_kilograms": "double",
+            "declared_value": "string",
+            "event_ts": "timestamp"
+          }
+        }
+      ]
+    }
+  ]
+}

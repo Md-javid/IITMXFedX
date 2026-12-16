@@ -1,0 +1,15 @@
+{
+  "resources": [
+    {
+      "name": "parcel-tracking-api",
+      "type": "cloud_run_service",
+      "downstream_consumers": ["customer-web-portal"]
+    }
+  ],
+  "service_health": [
+    {"service": "cloud_run", "region": "us-central1", "status": "healthy"},
+    {"service": "memorystore_redis", "region": "us-central1", "status": "healthy"}
+  ],
+  "audit_events": [],
+  "config_diffs": []
+}

@@ -1,0 +1,39 @@
+{
+  "resources": [
+    {
+      "name": "fedex-smart-prod",
+      "type": "gcp_project",
+      "downstream_consumers": ["finance-settlement-dashboard", "carrier-payout-export"]
+    }
+  ],
+  "iam_bindings": [
+    {
+      "resource": "fedex-smart-prod",
+      "principal": "settlement-etl@fedex-smart-prod.iam.gserviceaccount.com",
+      "current_roles": ["roles/bigquery.jobUser", "roles/storage.objectViewer"]
+    }
+  ],
+  "audit_events": [
+    {
+      "timestamp": "2026-12-16T02:10:04Z",
+      "method_name": "SetIamPolicy",
+      "resource": "fedex-smart-prod",
+      "actor": "iam-cleanup-automation@fedex-smart-prod.iam.gserviceaccount.com",
+      "affected_principal": "settlement-etl@fedex-smart-prod.iam.gserviceaccount.com",
+      "removed_role": "roles/bigquery.dataEditor",
+      "summary": "SetIamPolicy removed roles/bigquery.dataEditor from settlement-etl@fedex-smart-prod.iam.gserviceaccount.com on fedex-smart-prod during automated IAM pruning."
+    }
+  ],
+  "service_health": [
+    {"service": "bigquery", "region": "us-central1", "status": "healthy"}
+  ],
+  "config_diffs": [
+    {
+      "timestamp": "2026-12-16T02:10:04Z",
+      "resource": "fedex-smart-prod",
+      "principal": "settlement-etl@fedex-smart-prod.iam.gserviceaccount.com",
+      "removed_role": "roles/bigquery.dataEditor",
+      "summary": "Drift detected between Terraform IAM baseline and live GCP project policy: missing roles/bigquery.dataEditor."
+    }
+  ]
+}

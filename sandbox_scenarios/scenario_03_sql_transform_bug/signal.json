@@ -1,0 +1,23 @@
+{
+  "signal_id": "INC-2026-0303",
+  "source": "dbt_cloud_alert",
+  "title": "SQL Transformation Failure in route-efficiency-mart: Division by Zero",
+  "description": "Hourly dbt transformation model route_efficiency_daily failed during BigQuery SQL execution with 'Division by zero' error across hub-transfer rows.",
+  "timestamp": "2026-12-16T11:32:00Z",
+  "service": "route-efficiency-mart",
+  "environment": "production",
+  "severity_hint": "P2",
+  "alert_type": "sql_job_failure",
+  "metrics_snapshot": {
+    "error_rate": 1.0,
+    "threshold": 0.0,
+    "current_value": 1.0,
+    "rows_materialized": 0,
+    "duration_seconds": 420
+  },
+  "tags": {
+    "tool": "dbt",
+    "warehouse": "bigquery",
+    "model": "route_efficiency_daily"
+  }
+}

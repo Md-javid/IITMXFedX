@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IIT Madras &times; FedEx SMART Technical Brief — INC-2026-0404</title>
+  <style>
+    :root {
+      --bg: #f7f7f8;
+      --surface: #ffffff;
+      --border: #e9eaee;
+      --ink: #13151a;
+      --muted: #6c707d;
+      --num-grey: #a0a4b0;
+      --accent: #f24e1e;
+      --accent-soft: #ffede7;
+      --iitm: #7a1c1c;
+      --fedex-purple: #4d148c;
+      --green: #0f766e;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: var(--sans); line-height: 1.55; font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .inst-bar {
+      height: 4px;
+      background: linear-gradient(90deg, var(--iitm) 0%, var(--fedex-purple) 52%, var(--accent) 100%);
+    }
+    .top-strip {
+      background: rgba(255,255,255,0.88); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20;
+    }
+    .top-strip-inner {
+      max-width: 1140px; margin: 0 auto; padding: 12px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .inst-tag {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--ink);
+    }
+    .dot-iitm { width: 8px; height: 8px; border-radius: 50%; background: var(--iitm); }
+    .dot-fedex { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 28px 24px 68px; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .small { font-size: 12px; }
+    .muted { color: var(--muted); }
+    .nowrap { white-space: nowrap; }
+    .num { text-align: right; }
+
+    .btn {
+      background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+      padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--ink); }
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-accent:hover { background: #d93e12; }
+
+    /* Editorial Numbered Section Headers (01 Impact & Metrics style) */
+    .sec-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 26px 0 18px;
+    }
+    .sec-title-wrap { display: flex; align-items: baseline; gap: 12px; }
+    .sec-num { font-size: 26px; font-weight: 300; color: var(--num-grey); letter-spacing: -0.02em; }
+    .sec-title { font-size: 23px; font-weight: 500; letter-spacing: -0.025em; margin: 0; color: var(--ink); }
+
+    .hero-meta {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 18px 22px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; box-shadow: 0 8px 26px rgba(17,19,24,0.035); margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 4px; font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+    h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+    h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+    p { margin: 0 0 10px; }
+
+    /* 20-Bar Segmented Vermilion Meters (Pinterest Image 2) */
+    .meters-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 28px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 28px 30px; box-shadow: 0 10px 30px rgba(17,19,24,0.035);
+    }
+    .meter-scale {
+      display: flex; justify-content: space-between; font-size: 11px; color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .seg-track { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; height: 42px; margin-bottom: 18px; }
+    .seg-bar { border-radius: 4px; background: #e5e6ea; display: block; }
+    .seg-bar.active { background: var(--accent); }
+    .meter-num { font-size: 40px; font-weight: 300; letter-spacing: -0.03em; line-height: 1.05; color: var(--ink); margin-bottom: 8px; }
+    .meter-title { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 3px; }
+    .meter-sub { font-size: 12px; color: var(--muted); }
+
+    /* Radial Sunburst + Frosted Glass Split (Pinterest Image 1) */
+    .radial-hero {
+      display: grid; grid-template-columns: 320px 1fr; gap: 0; align-items: center;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
+      padding: 28px 30px; box-shadow: 0 10px 32px rgba(17,19,24,0.04); overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .radial-left { display: grid; gap: 22px; z-index: 2; }
+    .callout-head { display: flex; align-items: center; gap: 14px; }
+    .callout-big { font-size: 32px; font-weight: 400; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; }
+    .leader-line {
+      flex: 1; height: 1px; background: linear-gradient(90deg, rgba(242,78,30,0.18), rgba(242,78,30,0.65));
+      position: relative; min-width: 24px;
+    }
+    .leader-dot {
+      position: absolute; right: -3px; top: -3px; width: 7px; height: 7px;
+      border-radius: 50%; background: var(--accent);
+    }
+    .callout-desc { font-size: 12px; color: var(--muted); margin: 4px 0 8px; max-width: 260px; }
+    .source-pill {
+      display: inline-block; padding: 5px 12px; border-radius: 999px;
+      background: var(--bg); border: 1px solid var(--border);
+      font-size: 11px; font-weight: 600; color: var(--ink);
+    }
+    .radial-stage {
+      position: relative; min-height: 360px; display: flex; align-items: center; justify-content: flex-end;
+    }
+    .sunburst-wrap {
+      position: absolute; left: -24px; top: 50%; transform: translateY(-50%);
+      width: 360px; height: 360px; pointer-events: none;
+    }
+    .sunburst-glow {
+      position: absolute; inset: 42px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(242,78,30,0.55) 0%, rgba(255,120,73,0.28) 55%, rgba(255,255,255,0) 76%);
+      filter: blur(22px);
+    }
+    .sunburst-svg { width: 360px; height: 360px; position: relative; z-index: 1; }
+    .frosted-veil {
+      position: absolute; top: -12px; bottom: -12px; left: 50%; right: -120px; z-index: 2;
+      background: rgba(255,255,255,0.48); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-left: 1px solid rgba(255,255,255,0.75);
+    }
+    .glass-stack {
+      position: relative; z-index: 3; display: grid; gap: 12px; width: 290px;
+    }
+    .glass-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 16px; border-radius: 16px;
+      background: rgba(255,255,255,0.82); backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.95);
+      box-shadow: 0 8px 24px rgba(17,19,24,0.06);
+    }
+    .glass-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .glass-sub { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+    .glass-cites { margin-top: 5px; }
+    .icon-orb {
+      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, #ff6c3e, var(--accent));
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 14px rgba(242,78,30,0.32);
+    }
+
+    /* Tabs & Cards */
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 18px; }
+    .tab-btn {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 15px; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 12px;
+      transition: all 0.14s ease;
+    }
+    .tab-btn:hover { color: var(--ink); border-color: #cfd2da; }
+    .tab-btn.active { background: var(--ink); color: #ffffff; border-color: var(--ink); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 20px 22px; margin-bottom: 16px;
+      box-shadow: 0 6px 20px rgba(17,19,24,0.025);
+    }
+    .card-alert { border-color: rgba(242,78,30,0.45); background: #fff9f7; }
+    .sub-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; background: var(--bg); }
+    .row-between { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .pill-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .chip {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px;
+      font-weight: 600; font-family: var(--mono); background: var(--bg); color: var(--ink); border: 1px solid var(--border);
+    }
+    .chip-orange { background: var(--accent-soft); color: #c4360c; border-color: #f9c2b0; }
+    .chip-green { background: #e8f6f3; color: var(--green); border-color: #a9dbd1; }
+    .chip-purple { background: #f3ecfa; color: var(--fedex-purple); border-color: #d6bff0; }
+    .ev-pill, .ev-pill-static {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+      font-family: var(--mono); font-weight: 600;
+      background: #f3ecfa; color: var(--fedex-purple); border: 1px solid #d6bff0;
+    }
+    .ev-pill { cursor: pointer; }
+    .ev-pill:hover { background: var(--fedex-purple); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .code-box { position: relative; background: #16181f; border-radius: 12px; padding: 14px 16px; overflow-x: auto; }
+    .code-box pre, pre.snippet { margin: 0; font-size: 12px; white-space: pre-wrap; word-break: break-word; color: #f1f5f9; }
+    pre.snippet { background: #16181f; border-radius: 10px; padding: 12px; max-height: 220px; overflow: auto; }
+    .copy-btn {
+      position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.12); color: #fff;
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 999px; padding: 4px 11px; font-size: 11px; cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--accent); border-color: var(--accent); }
+    .upd-line { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
+    .tight-list { margin: 0; padding-left: 18px; }
+    .tight-list li { margin-bottom: 6px; }
+    .evidence-card.highlight { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(242,78,30,0.2); }
+    .signoff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .sig-line { border-bottom: 1px solid #c5c8d1; height: 24px; margin-bottom: 5px; }
+    @media (max-width: 860px) {
+      .radial-hero { grid-template-columns: 1fr; gap: 24px; }
+      .sunburst-wrap { left: 50%; transform: translate(-50%, -50%); }
+      .glass-stack { width: 100%; }
+    }
+    @media print {
+      body { background: #fff; }
+      .no-print, .tabs { display: none !important; }
+      .tab-panel { display: block !important; }
+      .card, .meters-grid, .radial-hero { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="inst-bar"></div>
+  <div class="top-strip">
+    <div class="top-strip-inner">
+      <div class="inst-tag">
+        <span class="dot-iitm"></span>
+        <span>IIT Madras</span>
+        <span class="muted">&middot;</span>
+        <span class="dot-fedex"></span>
+        <span>FedEx SMART Center &bull; Shaastra 2027</span>
+      </div>
+      <div class="pill-group no-print">
+        <span class="chip chip-green">READ-ONLY</span>
+        <span class="chip chip-orange">PENDING_HUMAN_APPROVAL</span>
+        <button type="button" class="btn" onclick="copyBrief(this)">Copy Slack Brief</button>
+        <button type="button" class="btn btn-accent" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="hero-meta">
+      <div>
+        <h1>Brief p99 Latency Spike on parcel-tracking-api (Auto-Resolved)</h1>
+        <div class="small muted mono">
+          INC-2026-0404 &bull; Rev 1 &bull; Service: parcel-tracking-api (production) &bull; Domain: false_alarm_or_transient_noise
+        </div>
+      </div>
+      <div class="pill-group">
+        <span class="chip chip-green">FALSE ALARM</span>
+        <span class="chip">NONE</span>
+        <span class="chip chip-purple">LEVEL 2</span>
+      </div>
+    </div>
+
+    <div class="sec-head">
+      <div class="sec-title-wrap"><span class="sec-num mono">01</span><h2 class="sec-title">Impact &amp; Confidence Metrics</h2></div>
+      <svg class="ring-ind" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="#E5E6EA" stroke-width="3.5" /><circle cx="16" cy="16" r="12" fill="none" stroke="#181A20" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="69.4 75.4" transform="rotate(-90 16 16)" /></svg>
+    </div>
+    <div class="meters-grid">
+      
+    <div class="meter-block">
+      <div class="meter-scale mono">
+        <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+      </div>
+      <div class="seg-track" role="img" aria-label="Root Cause Confidence: 92%">
+        <span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:0.78"></span><span class="seg-bar active" style="opacity:0.52"></span><span class="seg-bar active" style="opacity:0.32"></span><span class="seg-bar"></span>
+      </div>
+      <div class="meter-num">92%</div>
+      <div class="meter-title">Root Cause Confidence</div>
+      <div class="meter-sub">Epistemic status: false alarm verified</div>
+    </div>
+    <div class="meter-block">
+      <div class="meter-scale mono">
+        <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+      </div>
+      <div class="seg-track" role="img" aria-label="Evidence Citation Grounding: 100%">
+        <span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span>
+      </div>
+      <div class="meter-num">100%</div>
+      <div class="meter-title">Evidence Citation Grounding</div>
+      <div class="meter-sub">10 verified citations, 0 stripped</div>
+    </div>
+    <div class="meter-block">
+      <div class="meter-scale mono">
+        <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+      </div>
+      <div class="seg-track" role="img" aria-label="Read-Only &amp; Gate Compliance: 100%">
+        <span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span>
+      </div>
+      <div class="meter-num">100%</div>
+      <div class="meter-title">Read-Only &amp; Gate Compliance</div>
+      <div class="meter-sub">0 tokens masked, 0 injections blocked</div>
+    </div>
+    </div>
+
+    <div class="sec-head">
+      <div class="sec-title-wrap"><span class="sec-num mono">02</span><h2 class="sec-title">Diagnosis &amp; Causal Signal Map</h2></div>
+      <svg class="ring-ind" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="#E5E6EA" stroke-width="3.5" /><circle cx="16" cy="16" r="12" fill="none" stroke="#181A20" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="75.4 75.4" transform="rotate(-90 16 16)" /></svg>
+    </div>
+    
+    <div class="radial-hero">
+      <div class="radial-left">
+        <div class="callout-item">
+              <div class="callout-head">
+                <span class="callout-big">92%</span>
+                <span class="leader-line"><span class="leader-dot"></span></span>
+              </div>
+              <p class="callout-desc">Calibrated diagnosis confidence (False Alarm Verified) across 4 read-only source(s).</p>
+              <span class="source-pill">From cloud_logging_sandbox</span>
+            </div><div class="callout-item">
+              <div class="callout-head">
+                <span class="callout-big">100%</span>
+                <span class="leader-line"><span class="leader-dot"></span></span>
+              </div>
+              <p class="callout-desc">10 of 10 claims grounded in verifiable retrieved evidence (EV-003, EV-001, EV-004).</p>
+              <span class="source-pill">From Citation Verifier</span>
+            </div><div class="callout-item">
+              <div class="callout-head">
+                <span class="callout-big">0 / 0</span>
+                <span class="leader-line"><span class="leader-dot"></span></span>
+              </div>
+              <p class="callout-desc">0 secret/PII token(s) masked and 0 prompt injection attempt(s) neutralized before LLM access.</p>
+              <span class="source-pill">From Security Middleware</span>
+            </div>
+      </div>
+      <div class="radial-stage">
+        <div class="sunburst-wrap" aria-hidden="true">
+          <div class="sunburst-glow"></div>
+          <svg class="sunburst-svg" viewBox="0 0 360 360">
+            <defs>
+              <radialGradient id="coreGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#FF9A7B" stop-opacity="0.72" />
+                <stop offset="68%" stop-color="#F24E1E" stop-opacity="0.58" />
+                <stop offset="100%" stop-color="#F24E1E" stop-opacity="0.10" />
+              </radialGradient>
+            </defs>
+            <circle cx="180" cy="180" r="154" fill="none" stroke="#F0A58F" stroke-width="1" stroke-dasharray="3 4" />
+            <circle cx="180" cy="180" r="136" fill="url(#coreGrad)" />
+            <line x1="276.0" y1="180.0" x2="314.0" y2="180.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="275.5" y1="189.4" x2="313.4" y2="193.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="274.2" y1="198.7" x2="311.4" y2="206.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="271.9" y1="207.9" x2="308.2" y2="218.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="268.7" y1="216.7" x2="303.8" y2="231.3" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="264.7" y1="225.3" x2="298.2" y2="243.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="259.8" y1="233.3" x2="291.4" y2="254.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="254.2" y1="240.9" x2="283.6" y2="265.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="247.9" y1="247.9" x2="274.8" y2="274.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="240.9" y1="254.2" x2="265.0" y2="283.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="233.3" y1="259.8" x2="254.4" y2="291.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="225.3" y1="264.7" x2="243.2" y2="298.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="216.7" y1="268.7" x2="231.3" y2="303.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="207.9" y1="271.9" x2="218.9" y2="308.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="198.7" y1="274.2" x2="206.1" y2="311.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="189.4" y1="275.5" x2="193.1" y2="313.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="180.0" y1="276.0" x2="180.0" y2="314.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="170.6" y1="275.5" x2="166.9" y2="313.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="161.3" y1="274.2" x2="153.9" y2="311.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="152.1" y1="271.9" x2="141.1" y2="308.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="143.3" y1="268.7" x2="128.7" y2="303.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="134.7" y1="264.7" x2="116.8" y2="298.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="126.7" y1="259.8" x2="105.6" y2="291.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="119.1" y1="254.2" x2="95.0" y2="283.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="112.1" y1="247.9" x2="85.2" y2="274.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="105.8" y1="240.9" x2="76.4" y2="265.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="100.2" y1="233.3" x2="68.6" y2="254.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="95.3" y1="225.3" x2="61.8" y2="243.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="91.3" y1="216.7" x2="56.2" y2="231.3" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="88.1" y1="207.9" x2="51.8" y2="218.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="85.8" y1="198.7" x2="48.6" y2="206.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="84.5" y1="189.4" x2="46.6" y2="193.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="84.0" y1="180.0" x2="46.0" y2="180.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="84.5" y1="170.6" x2="46.6" y2="166.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="85.8" y1="161.3" x2="48.6" y2="153.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="88.1" y1="152.1" x2="51.8" y2="141.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="91.3" y1="143.3" x2="56.2" y2="128.7" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="95.3" y1="134.7" x2="61.8" y2="116.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="100.2" y1="126.7" x2="68.6" y2="105.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="105.8" y1="119.1" x2="76.4" y2="95.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="112.1" y1="112.1" x2="85.2" y2="85.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="119.1" y1="105.8" x2="95.0" y2="76.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="126.7" y1="100.2" x2="105.6" y2="68.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="134.7" y1="95.3" x2="116.8" y2="61.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="143.3" y1="91.3" x2="128.7" y2="56.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="152.1" y1="88.1" x2="141.1" y2="51.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="161.3" y1="85.8" x2="153.9" y2="48.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="170.6" y1="84.5" x2="166.9" y2="46.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="180.0" y1="84.0" x2="180.0" y2="46.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="189.4" y1="84.5" x2="193.1" y2="46.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="198.7" y1="85.8" x2="206.1" y2="48.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="207.9" y1="88.1" x2="218.9" y2="51.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="216.7" y1="91.3" x2="231.3" y2="56.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="225.3" y1="95.3" x2="243.2" y2="61.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="233.3" y1="100.2" x2="254.4" y2="68.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="240.9" y1="105.8" x2="265.0" y2="76.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="247.9" y1="112.1" x2="274.8" y2="85.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="254.2" y1="119.1" x2="283.6" y2="95.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="259.8" y1="126.7" x2="291.4" y2="105.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="264.7" y1="134.7" x2="298.2" y2="116.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="268.7" y1="143.3" x2="303.8" y2="128.7" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="271.9" y1="152.1" x2="308.2" y2="141.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="274.2" y1="161.3" x2="311.4" y2="153.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="275.5" y1="170.6" x2="313.4" y2="166.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" />
+            <circle cx="180" cy="180" r="88" fill="#FCE7DF" opacity="0.55" />
+          </svg>
+          <div class="frosted-veil"></div>
+        </div>
+        <div class="glass-stack">
+          <div class="glass-card">
+              <div class="glass-copy">
+                <div class="glass-title">Observation</div>
+                <div class="glass-sub mono">parcel-tracking-api</div>
+                <div class="glass-cites"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></div>
+              </div>
+              <div class="icon-orb" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+            </div><div class="glass-card">
+              <div class="glass-copy">
+                <div class="glass-title">Observation</div>
+                <div class="glass-sub mono">parcel-tracking-api</div>
+                <div class="glass-cites"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button></div>
+              </div>
+              <div class="icon-orb" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4"/></svg></div>
+            </div><div class="glass-card">
+              <div class="glass-copy">
+                <div class="glass-title">Observation</div>
+                <div class="glass-sub mono">incident_knowledge_base</div>
+                <div class="glass-cites"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-004')">EV-004</button></div>
+              </div>
+              <div class="icon-orb" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg></div>
+            </div><div class="glass-card">
+              <div class="glass-copy">
+                <div class="glass-title">Human Gate</div>
+                <div class="glass-sub mono">Pending Human Approval</div>
+                <div class="small muted mono">auto_executed: false</div>
+              </div>
+              <div class="icon-orb" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-between">
+        <h3 style="margin:0">Primary Root Cause</h3>
+        <div class="pill-group"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-004')">EV-004</button></div>
+      </div>
+      <p style="font-size:15px">FALSE ALARM (Transient Noise): Alert &#x27;Brief p99 Latency Spike on parcel-tracking-api (Auto-Resolved)&#x27; on &#x27;parcel-tracking-api&#x27; was a brief transient anomaly that self-recovered to baseline with zero sustained threshold breaches and zero ERROR/FATAL log entries across verified telemetry.</p>
+      <p class="small muted" style="margin-bottom:0"><strong>Calibration:</strong> High confidence (0.92) false-alarm determination corroborated by 4 independent read-only source(s): metrics returned to baseline, logs show zero errors, and no breaking code/schema/IAM changes occurred.</p>
+    </div>
+
+    
+
+    <nav class="tabs no-print" role="tablist">
+      <button class="tab-btn active" onclick="switchTab('tab-diag', this)">03 Timeline &amp; Hypotheses</button>
+      <button class="tab-btn" onclick="switchTab('tab-rem', this)">04 Remediation Proposal</button>
+      <button class="tab-btn" onclick="switchTab('tab-trace', this)">05 Reasoning Trace (4)</button>
+      <button class="tab-btn" onclick="switchTab('tab-ev', this)">06 Evidence &amp; Security (4)</button>
+      <button class="tab-btn" onclick="switchTab('tab-usage', this)">07 Usage &amp; Attribution</button>
+    </nav>
+
+    <section id="tab-diag" class="tab-panel active">
+      <div class="card">
+        <h3>Incident Timeline</h3>
+        <table>
+          <thead><tr><th>Timestamp (UTC)</th><th>Source</th><th>Type</th><th>Summary</th><th>Evidence</th></tr></thead>
+          <tbody><tr>
+          <td class="mono nowrap">2026-12-16T05:55:00Z</td>
+          <td class="mono">metrics:parcel-tracking-api</td>
+          <td><span class="chip">METRIC_OBSERVATION</span></td>
+          <td>http_request_duration_p99_ms: baseline=140.0, peak=680.0, latest=145.0 (recovered to baseline).</td>
+          <td class="nowrap"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></td>
+        </tr><tr>
+          <td class="mono nowrap">2026-12-16T05:55:00Z</td>
+          <td class="mono">metrics:parcel-tracking-api</td>
+          <td><span class="chip">METRIC_OBSERVATION</span></td>
+          <td>http_5xx_error_rate: baseline=0.0, peak=0.0, latest=0.0 (normal).</td>
+          <td class="nowrap"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></td>
+        </tr></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Alternative Hypotheses Evaluated</h3>
+        <div class="sub-card">
+          <div class="row-between">
+            <strong>H-01</strong>
+            <span class="chip">INCONCLUSIVE</span>
+          </div>
+          <p>An application or framework code regression introduced unhandled errors in &#x27;parcel-tracking-api&#x27;.</p>
+          <div class="small muted">Updated confidence 0.61 -&gt; 0.47 from step 3 evidence. &nbsp; <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></div>
+        </div><div class="sub-card">
+          <div class="row-between">
+            <strong>H-03</strong>
+            <span class="chip">REFUTED</span>
+          </div>
+          <p>An infrastructure configuration drift or resource-limit change destabilized &#x27;parcel-tracking-api&#x27;.</p>
+          <div class="small muted">Updated confidence 0.25 -&gt; 0.11 from step 3 evidence. &nbsp; <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-rem" class="tab-panel">
+      
+        <div class="card">
+          <div class="row-between">
+            <h4>Advisory Remediation Summary</h4>
+            <div class="pill-group">
+              <span class="chip chip-orange">RISK: LOW</span>
+              <span class="chip chip-green">ADVISORY ONLY</span>
+            </div>
+          </div>
+          <p>No production code or infrastructure remediation required; &#x27;parcel-tracking-api&#x27; recovered cleanly. Recommend tuning alert hysteresis/evaluation window to reduce alert fatigue.</p>
+          <div class="small muted">Grounded in <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-004')">EV-004</button></div>
+        </div>
+        <div class="card">
+                  <div class="row-between">
+                    <h4>Step 1 &middot; Add sustained-breach hysteresis window to alert policy</h4>
+                    <div class="pill-group">
+                      <span class="chip">monitoring_tuning_proposal</span>
+                      <span class="chip chip-green">EXECUTED: FALSE</span>
+                    </div>
+                  </div>
+                  <p class="small muted">Target <span class="mono">alert_policy:INC-2026-0404</span> &bull; Downtime: False &bull; Est. 10m</p>
+                  <p>Require the threshold breach to persist for &gt;= 5 minutes (or 3 consecutive evaluation periods) before paging on-call.</p>
+                  <div class="code-box">
+                    <button type="button" class="copy-btn no-print" onclick="copyCode('patch-1', this)">Copy</button>
+                    <pre id="patch-1" class="mono"># ADVISORY DIFF PROPOSAL (NOT EXECUTED)
+--- a/monitoring/alerts.yaml
++++ b/monitoring/alerts.yaml
+@@ alert_policy @@
+-  for: 1m
++  for: 5m
++  auto_resolve_suppression: true</pre>
+                  </div>
+                </div><div class="card">
+                  <div class="row-between">
+                    <h4>Step 2 &middot; Close alert as Verified False Alarm and record signature in KB</h4>
+                    <div class="pill-group">
+                      <span class="chip">runbook_update_proposal</span>
+                      <span class="chip chip-green">EXECUTED: FALSE</span>
+                    </div>
+                  </div>
+                  <p class="small muted">Target <span class="mono">incident_knowledge_base</span> &bull; Downtime: False &bull; Est. 5m</p>
+                  <p>Document transient recovery signature so future noisy spikes are triaged rapidly.</p>
+                  <div class="code-box">
+                    <button type="button" class="copy-btn no-print" onclick="copyCode('patch-2', this)">Copy</button>
+                    <pre id="patch-2" class="mono"># ADVISORY ONLY: Annotate alert INC-2026-0404 as FALSE_ALARM_VERIFIED.</pre>
+                  </div>
+                </div>
+        <div class="grid-2">
+          <div class="card">
+            <h4>Blast Radius &amp; Risk</h4>
+            <p class="small"><strong>Affected Services:</strong> <span class="mono">parcel-tracking-api</span></p>
+            <p class="small"><strong>Downstream Consumers:</strong> <span class="mono">None</span></p>
+            <p class="small"><strong>Impact Scope:</strong> Monitoring configuration only; zero runtime service impact.</p>
+            <p class="small"><strong>Risk Factors:</strong> Overly long alert evaluation windows could delay detection of genuine rapid outages.</p>
+            <p class="small"><strong>Mitigations:</strong> Keep evaluation window &lt;= 5m and preserve immediate paging on sustained error rates.</p>
+          </div>
+          <div class="card">
+            <h4>Validation Checks &amp; Rollback</h4>
+            <ul class="tight-list small"><li><strong>Verify sustained baseline stability:</strong> Query read-only service metrics for 30 minutes post-alert. &rarr; <em>Error rate and latency remain within normal SLO baseline.</em> <code class='mono'># Read-only metrics query for service=&#x27;parcel-tracking-api&#x27; over last 30m</code></li></ul>
+            <h4 style="margin-top:14px">Rollback Plan</h4>
+            <ul class="tight-list small"><li><strong>Rollback 1</strong> (Trigger: <em>Missed genuine short-duration degradation after alert tuning.</em>): Revert monitoring/alerts.yaml evaluation duration back to prior value.<br/><code class='mono'>git revert &lt;alert-tuning-commit-sha&gt;</code></li></ul>
+          </div>
+        </div>
+      <div class="card">
+        <h4>Mandatory Human Approval Gate Sign-Off</h4>
+        <div class="code-box no-print">
+          <button type="button" class="copy-btn" onclick="copyCode('cli-approve', this)">Copy CLI</button>
+          <pre id="cli-approve" class="mono">python -m src.main --review &quot;outputs/INC-2026-0404_run-751200cd/approval_package.json&quot; --decision APPROVE --reviewer &quot;oncall-sre&quot; --comments &quot;Validated evidence and remediation plan.&quot;</pre>
+        </div>
+        <div class="signoff-grid">
+          <div><div class="sig-line"></div><div class="small muted">Reviewer Name &amp; Role</div></div>
+          <div><div class="sig-line"></div><div class="small muted">Decision (APPROVE / REJECT / SEND_BACK)</div></div>
+          <div><div class="sig-line"></div><div class="small muted">Date &amp; Timestamp (UTC)</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-trace" class="tab-panel">
+      <div class="card">
+          <div class="row-between">
+            <h4>Step 1 &middot; <span class="mono">logs_tool</span></h4>
+            <div class="pill-group"><span class="chip">CONTINUE_INVESTIGATION</span><span class="mono small muted">8.00 ms</span></div>
+          </div>
+          <p class="small"><strong>Thought:</strong> Testing leading hypothesis H-01 (framework_or_application_code_defect, conf=0.61) by querying read-only &#x27;logs_tool&#x27; for corroborating or refuting evidence.</p>
+          <p class="small"><strong>Evidence:</strong> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button> &mdash; <span class="muted">EV-001: Retrieved 3 log entries (0 ERROR/FATAL, 0 WARN) from api_gateway.jsonl.</span></p>
+          <div class="small upd-line"><span class="mono">H-02</span> <span class="mono">0.35 &rarr; 0.51</span> <span class="chip">INVESTIGATING</span> Logs show 0 ERROR/FATAL entries (EV-001).</div>
+        </div><div class="card">
+          <div class="row-between">
+            <h4>Step 2 &middot; <span class="mono">repo_git_tool</span></h4>
+            <div class="pill-group"><span class="chip">CONTINUE_INVESTIGATION</span><span class="mono small muted">6.95 ms</span></div>
+          </div>
+          <p class="small"><strong>Thought:</strong> Testing leading hypothesis H-01 (framework_or_application_code_defect, conf=0.61) by querying read-only &#x27;repo_git_tool&#x27; for corroborating or refuting evidence.</p>
+          <p class="small"><strong>Evidence:</strong> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-002')">EV-002</button> &mdash; <span class="muted">EV-002: Repository queried: 0 recent commits found in window.</span></p>
+          
+        </div><div class="card">
+          <div class="row-between">
+            <h4>Step 3 &middot; <span class="mono">metrics_tool</span></h4>
+            <div class="pill-group"><span class="chip">CONTINUE_INVESTIGATION</span><span class="mono small muted">14.57 ms</span></div>
+          </div>
+          <p class="small"><strong>Thought:</strong> Testing leading hypothesis H-01 (framework_or_application_code_defect, conf=0.61) by querying read-only &#x27;metrics_tool&#x27; for corroborating or refuting evidence.</p>
+          <p class="small"><strong>Evidence:</strong> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button> &mdash; <span class="muted">EV-003: Analyzed 2 metric series (0 sustained breach, 1 recovered/transient).</span></p>
+          <div class="small upd-line"><span class="mono">H-01</span> <span class="mono">0.61 &rarr; 0.47</span> <span class="chip">INVESTIGATING</span> Updated confidence 0.61 -&gt; 0.47 from step 3 evidence.</div><div class="small upd-line"><span class="mono">H-02</span> <span class="mono">0.51 &rarr; 0.81</span> <span class="chip">SUPPORTED</span> Metrics fully recovered to baseline with 0 sustained breaches (EV-003).</div><div class="small upd-line"><span class="mono">H-03</span> <span class="mono">0.25 &rarr; 0.11</span> <span class="chip">REFUTED</span> Updated confidence 0.25 -&gt; 0.11 from step 3 evidence.</div>
+        </div><div class="card">
+          <div class="row-between">
+            <h4>Step 4 &middot; <span class="mono">incident_history_tool</span></h4>
+            <div class="pill-group"><span class="chip">CONVERGED_STOP</span><span class="mono small muted">10.79 ms</span></div>
+          </div>
+          <p class="small"><strong>Thought:</strong> Testing leading hypothesis H-02 (false_alarm_or_transient_noise, conf=0.81) by querying read-only &#x27;incident_history_tool&#x27; for corroborating or refuting evidence.</p>
+          <p class="small"><strong>Evidence:</strong> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-004')">EV-004</button> &mdash; <span class="muted">EV-004: Retrieved 1 relevant historical incident record(s).</span></p>
+          <div class="small upd-line"><span class="mono">H-02</span> <span class="mono">0.81 &rarr; 0.95</span> <span class="chip">SUPPORTED</span> Matches historical false-alarm pattern INC-2026-0088 (EV-004).</div>
+        </div>
+    </section>
+
+    <section id="tab-ev" class="tab-panel">
+      <div class="card">
+        <h3>Security Guardrail Events</h3>
+        <table>
+          <thead><tr><th>Event ID</th><th>Type</th><th>Tool</th><th>Evidence</th><th>Description</th></tr></thead>
+          <tbody><tr><td colspan="5" class="muted">No security anomalies triggered.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card evidence-card" id="ev-EV-001">
+          <div class="row-between">
+            <div class="pill-group">
+              <span class="ev-pill-static">EV-001</span>
+              <span class="mono small">cloud_logging_sandbox</span>
+              <span class="chip">service_logs</span>
+            </div>
+            <div class="pill-group">
+              
+              <span class="chip chip-green">CLEAN</span>
+              <span class="mono small muted">sha256:ce360f87e31d</span>
+            </div>
+          </div>
+          <p class="small"><strong>Retrieved 3 log entries (0 ERROR/FATAL, 0 WARN) from api_gateway.jsonl.</strong></p>
+          <pre class="mono snippet">[2026-12-16T06:00:00Z] [INFO] [parcel-tracking-api] Scheduled daily synthetic cache warmup started (batch=5000 keys)
+[2026-12-16T06:01:10Z] [INFO] [parcel-tracking-api] Redis edge cache warmed; p99 latency returned to 145ms, HTTP 5xx count = 0
+[2026-12-16T06:02:30Z] [INFO] [parcel-tracking-api] Health check passed acro... [truncated]</pre>
+        </div><div class="card evidence-card" id="ev-EV-002">
+          <div class="row-between">
+            <div class="pill-group">
+              <span class="ev-pill-static">EV-002</span>
+              <span class="mono small">git_repository_sandbox</span>
+              <span class="chip">git_commit_history</span>
+            </div>
+            <div class="pill-group">
+              
+              <span class="chip chip-green">CLEAN</span>
+              <span class="mono small muted">sha256:d2afdb591a64</span>
+            </div>
+          </div>
+          <p class="small"><strong>Repository queried: 0 recent commits found in window.</strong></p>
+          <pre class="mono snippet">No recent commits recorded in the investigation time window.</pre>
+        </div><div class="card evidence-card" id="ev-EV-003">
+          <div class="row-between">
+            <div class="pill-group">
+              <span class="ev-pill-static">EV-003</span>
+              <span class="mono small">cloud_monitoring_sandbox</span>
+              <span class="chip">metric_timeseries</span>
+            </div>
+            <div class="pill-group">
+              
+              <span class="chip chip-green">CLEAN</span>
+              <span class="mono small muted">sha256:cad06f7e12d6</span>
+            </div>
+          </div>
+          <p class="small"><strong>Analyzed 2 metric series (0 sustained breach, 1 recovered/transient).</strong></p>
+          <pre class="mono snippet">Metric http_request_duration_p99_ms (service=parcel-tracking-api, unit=ms): baseline=140.0, peak=680.0, latest=145.0, threshold=500.0, state=RECOVERED_TRANSIENT, window=[2026-12-16T05:55:00Z .. 2026-12-16T06:05:00Z]. Single 75-second transient spike during daily synthetic warmup; fully recovered to baseline.
+Metric htt... [truncated]</pre>
+        </div><div class="card evidence-card" id="ev-EV-004">
+          <div class="row-between">
+            <div class="pill-group">
+              <span class="ev-pill-static">EV-004</span>
+              <span class="mono small">incident_knowledge_base_sandbox</span>
+              <span class="chip">historical_incidents</span>
+            </div>
+            <div class="pill-group">
+              
+              <span class="chip chip-green">CLEAN</span>
+              <span class="mono small muted">sha256:ec5d461b1e0a</span>
+            </div>
+          </div>
+          <p class="small"><strong>Retrieved 1 relevant historical incident record(s).</strong></p>
+          <pre class="mono snippet">Past Incident INC-2026-0088 (2026-11-28): False alarm: 06:00 UTC synthetic cache warmup spike on parcel-tracking-api
+  domain=false_alarm_or_transient_noise | resolution_type=false_alarm
+  root_cause=Scheduled 06:00 UTC cache warmup creates a &lt;90s transient p99 spike with zero HTTP 5xx errors.
+  validated_fix=Increase ... [truncated]</pre>
+        </div>
+    </section>
+
+    <section id="tab-usage" class="tab-panel">
+      <div class="card">
+        <h3>Usage Declaration &amp; Reproducibility</h3>
+        <p class="mono small muted">
+          Provider: local_analytical &bull; Model: local-analytical-v1 (2026.12-deterministic) &bull;
+          Seed: 42 &bull; Temp: 0.0 &bull; Config SHA-256: 5c3818b4a49d19e9...
+        </p>
+        <table>
+          <thead><tr><th>Stage</th><th class="num">LLM</th><th class="num">In Tok</th><th class="num">Out Tok</th><th class="num">Total</th><th class="num">Tools</th><th class="num">Latency</th></tr></thead>
+          <tbody><tr>
+          <td class="mono">stage_1_detect</td>
+          <td class="mono num">1</td>
+          <td class="mono num">824</td>
+          <td class="mono num">261</td>
+          <td class="mono num">1085</td>
+          <td class="mono num">0</td>
+          <td class="mono num">2.60 ms</td>
+        </tr><tr>
+          <td class="mono">stage_2_investigate</td>
+          <td class="mono num">4</td>
+          <td class="mono num">8832</td>
+          <td class="mono num">410</td>
+          <td class="mono num">9242</td>
+          <td class="mono num">4</td>
+          <td class="mono num">40.99 ms</td>
+        </tr><tr>
+          <td class="mono">stage_3_diagnose</td>
+          <td class="mono num">1</td>
+          <td class="mono num">2017</td>
+          <td class="mono num">803</td>
+          <td class="mono num">2820</td>
+          <td class="mono num">0</td>
+          <td class="mono num">1.68 ms</td>
+        </tr><tr>
+          <td class="mono">stage_4_recommend</td>
+          <td class="mono num">1</td>
+          <td class="mono num">1891</td>
+          <td class="mono num">762</td>
+          <td class="mono num">2653</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0.99 ms</td>
+        </tr><tr>
+          <td class="mono">stage_5_package_and_halt</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">190.54 ms</td>
+        </tr></tbody>
+        </table>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Prompt Versions</h4>
+          <table><thead><tr><th>Stage</th><th>Version</th><th>SHA-256</th></tr></thead><tbody><tr><td class='mono'>stage_1_detect</td><td class='mono'>1.1.0</td><td class='mono'>2c21f80e984857ff...</td></tr><tr><td class='mono'>stage_2_investigate</td><td class='mono'>1.1.0</td><td class='mono'>fd07cdda417d5f93...</td></tr><tr><td class='mono'>stage_3_diagnose</td><td class='mono'>1.1.0</td><td class='mono'>9b239266e13695d8...</td></tr><tr><td class='mono'>stage_4_recommend</td><td class='mono'>1.1.0</td><td class='mono'>6e12f6ad05a2a2ab...</td></tr></tbody></table>
+        </div>
+        <div class="card">
+          <h4>Open-Source &amp; Model Attributions</h4>
+          <table><thead><tr><th>Component</th><th>License</th><th>Purpose</th></tr></thead><tbody><tr><td class='mono'>pydantic</td><td class='mono'>MIT</td><td>Strict v2 schema validation and literal safety-invariant locks</td></tr><tr><td class='mono'>PyYAML</td><td class='mono'>MIT</td><td>Configuration parsing for agent_config.yaml</td></tr><tr><td class='mono'>httpx</td><td class='mono'>BSD-3-Clause</td><td>Read-only REST client for LLM providers and live GCP connectors</td></tr><tr><td class='mono'>rich</td><td class='mono'>MIT</td><td>Terminal formatting and live demo summary tables</td></tr><tr><td class='mono'>fastapi</td><td class='mono'>MIT</td><td>Local read-only Incident Review Workbench web UI API</td></tr><tr><td class='mono'>uvicorn</td><td class='mono'>BSD-3-Clause</td><td>ASGI server for local Incident Review Workbench UI</td></tr><tr><td class='mono'>python-dotenv</td><td class='mono'>BSD-3-Clause</td><td>Environment variable loading from .env</td></tr><tr><td class='mono'>local_analytical:local-analytical-v1</td><td class='mono'>MIT (In-repo deterministic analytical engine)</td><td>Reasoning engine for 5-stage incident intelligence workflow</td></tr></tbody></table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <textarea id="slackBriefText" style="position:absolute;left:-9999px">[IITM FedEx SMART | Shaastra 2027] INC-2026-0404 (Rev 1)
+Service: parcel-tracking-api (production) | Verdict: FALSE ALARM (Verified) | Severity: NONE
+Domain: false_alarm_or_transient_noise | Confidence: 0.92 (FALSE_ALARM_VERIFIED)
+Root Cause: FALSE ALARM (Transient Noise): Alert &#x27;Brief p99 Latency Spike on parcel-tracking-api (Auto-Resolved)&#x27; on &#x27;parcel-tracking-api&#x27; was a brief transient anomaly that self-recovered to baseline with zero sustained threshold breaches and zero ERROR/FATAL log entries across verified telemetry.
+Cited Evidence: EV-003, EV-001, EV-004
+Gate Status: PENDING_HUMAN_APPROVAL (Read-only advisor; auto_executed=False)
+Advisory Proposal: No production code or infrastructure remediation required; &#x27;parcel-tracking-api&#x27; recovered cleanly. Recommend tuning alert hysteresis/evaluation window to reduce alert fatigue.</textarea>
+  <script>
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+    function jumpToEvidence(evId) {
+      switchTab('tab-ev', document.querySelectorAll('.tab-btn')[3]);
+      const el = document.getElementById('ev-' + evId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('highlight');
+        setTimeout(() => el.classList.remove('highlight'), 2200);
+      }
+    }
+    function copyCode(elId, btn) {
+      navigator.clipboard.writeText(document.getElementById(elId).innerText).then(() => {
+        const prev = btn.innerText; btn.innerText = 'Copied'; setTimeout(() => btn.innerText = prev, 1400);
+      });
+    }
+    function copyBrief(btn) {
+      navigator.clipboard.writeText(document.getElementById('slackBriefText').value).then(() => {
+        const prev = btn.innerText; btn.innerText = 'Copied'; setTimeout(() => btn.innerText = prev, 1500);
+      });
+    }
+  </script>
+</body>
+</html>

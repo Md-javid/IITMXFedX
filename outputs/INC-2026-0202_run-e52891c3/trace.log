@@ -1,0 +1,40 @@
+=== INCIDENT INTELLIGENCE REASONING TRACE ===
+Run ID      : run-e52891c3
+Incident ID : INC-2026-0202
+Started UTC : 2026-12-16T19:56:40.240583+00:00
+Completed   : 2026-12-16T19:56:40.286285+00:00
+Gate Status : PENDING_HUMAN_APPROVAL
+
+--- STAGE EVENTS ---
+[2026-12-16T19:56:40.243486+00:00] [stage_1_detect] Classified signal as TRUE_INCIDENT | domain=auth_iam_and_connectivity_failure | severity=P1
+[2026-12-16T19:56:40.281212+00:00] [stage_2_investigate] Completed 3 investigation step(s) across ['logs_tool', 'cloud_config_tool', 'metrics_tool']; converged=True (converged_high_confidence_corroborated).
+[2026-12-16T19:56:40.283266+00:00] [stage_3_diagnose] Diagnosed domain=auth_iam_and_connectivity_failure | true_incident=True | confidence=0.95 (HIGH_CONFIDENCE)
+[2026-12-16T19:56:40.284698+00:00] [stage_4_recommend] Prepared 2 advisory (non-executed) remediation step(s); risk=MEDIUM.
+[2026-12-16T19:56:40.505736+00:00] [stage_5_package_and_halt] Emitted Approval Package PKG-INC-2026-0202-run-e52891c3 (rev 1) and HALTED at status=PENDING_HUMAN_APPROVAL (auto_executed=False).
+
+--- INVESTIGATION STEPS ---
+[Step 1] (2026-12-16T19:56:40.255725+00:00) latency=12.03ms | tool=logs_tool params={"service": "gcp-settlement-loader", "limit": 50}
+  Thought : Testing leading hypothesis H-01 (auth_iam_and_connectivity_failure, conf=0.68) by querying read-only 'logs_tool' for corroborating or refuting evidence.
+  Evidence: ['EV-001'] | EV-001: Retrieved 3 log entries (2 ERROR/FATAL, 0 WARN) from gcp_etl.jsonl.
+  HypUpd  : H-01 0.68 -> 0.92 [SUPPORTED] Log error signatures align with auth_iam_and_connectivity_failure (EV-001).
+  HypUpd  : H-02 0.35 -> 0.55 [INVESTIGATING] Log error signatures align with sql_or_transformation_error (EV-001).
+  HypUpd  : H-03 0.25 -> 0.41 [INVESTIGATING] Log error signatures align with gcp_service_degradation_or_misconfiguration (EV-001).
+  HypUpd  : H-04 0.20 -> 0.02 [REFUTED] Logs show 2 active ERROR/FATAL entries (EV-001).
+  Decision: CONTINUE_INVESTIGATION
+[Step 2] (2026-12-16T19:56:40.271581+00:00) latency=15.4ms | tool=cloud_config_tool params={"resource": "gcp-settlement-loader", "include_audit_logs": true}
+  Thought : Testing leading hypothesis H-01 (auth_iam_and_connectivity_failure, conf=0.92) by querying read-only 'cloud_config_tool' for corroborating or refuting evidence.
+  Evidence: ['EV-002'] | EV-002: Inspected 1 cloud config file(s): 1 IAM binding(s), 1 audit event(s), 1 config diff(s).
+  HypUpd  : H-01 0.92 -> 0.98 [SUPPORTED] Cloud audit event confirms IAM policy/role modification (EV-002).
+  HypUpd  : H-04 0.02 -> 0.02 [REFUTED] Updated confidence 0.02 -> 0.02 from step 2 evidence.
+  Decision: CONTINUE_INVESTIGATION
+[Step 3] (2026-12-16T19:56:40.280552+00:00) latency=9.16ms | tool=metrics_tool params={"service": "gcp-settlement-loader"}
+  Thought : Testing leading hypothesis H-01 (auth_iam_and_connectivity_failure, conf=0.98) by querying read-only 'metrics_tool' for corroborating or refuting evidence.
+  Evidence: ['EV-003'] | EV-003: Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).
+  HypUpd  : H-01 0.98 -> 0.98 [SUPPORTED] Updated confidence 0.98 -> 0.98 from step 3 evidence.
+  HypUpd  : H-02 0.55 -> 0.61 [INVESTIGATING] Updated confidence 0.55 -> 0.61 from step 3 evidence.
+  HypUpd  : H-03 0.41 -> 0.47 [INVESTIGATING] Updated confidence 0.41 -> 0.47 from step 3 evidence.
+  HypUpd  : H-04 0.02 -> 0.02 [REFUTED] Metrics show 1 sustained threshold breach(es) (EV-003).
+  Decision: CONVERGED_STOP
+
+--- SECURITY EVENTS ---
+No security guardrail anomalies triggered.

@@ -1,0 +1,23 @@
+{
+  "signal_id": "INC-2026-0202",
+  "source": "cloud_composer_alert",
+  "title": "GCP BigQuery Settlement Loader Failing with HTTP 403 PERMISSION_DENIED",
+  "description": "Nightly Cloud Composer DAG gcp-settlement-loader failed all load tasks with Google Cloud BigQuery 403 PERMISSION_DENIED errors when writing to analytics_settlement.daily_ledger.",
+  "timestamp": "2026-12-16T02:18:00Z",
+  "service": "gcp-settlement-loader",
+  "environment": "production",
+  "severity_hint": "P1",
+  "alert_type": "job_failure",
+  "metrics_snapshot": {
+    "error_rate": 1.0,
+    "threshold": 0.05,
+    "current_value": 1.0,
+    "failed_tasks": 12,
+    "duration_seconds": 600
+  },
+  "tags": {
+    "cloud": "gcp",
+    "project": "fedex-smart-prod",
+    "dataset": "analytics_settlement"
+  }
+}

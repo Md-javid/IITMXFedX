@@ -1,0 +1,19 @@
+{
+  "signal_id": "INC-2026-0505",
+  "source": "generic_webhook_alert",
+  "title": "Intermittent Webhook Delivery Anomaly on customer-notifications-worker",
+  "description": "Unclassified delivery warnings reported by customer-notifications-worker for customer contact priya.sharma@customer-example.com from client IP 203.0.113.44. Upstream trace and cloud audit exports are currently unavailable.",
+  "timestamp": "2026-12-16T14:40:00Z",
+  "service": "customer-notifications-worker",
+  "environment": "production",
+  "severity_hint": "P3",
+  "alert_type": "anomaly",
+  "metrics_snapshot": {
+    "error_rate": 0.12,
+    "threshold": 0.05,
+    "duration_seconds": 300
+  },
+  "tags": {
+    "telemetry_state": "partial"
+  }
+}

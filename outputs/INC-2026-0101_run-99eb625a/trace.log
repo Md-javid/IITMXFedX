@@ -1,0 +1,37 @@
+=== INCIDENT INTELLIGENCE REASONING TRACE ===
+Run ID      : run-99eb625a
+Incident ID : INC-2026-0101
+Started UTC : 2026-12-16T19:56:39.757239+00:00
+Completed   : 2026-12-16T19:56:39.809058+00:00
+Gate Status : PENDING_HUMAN_APPROVAL
+
+--- STAGE EVENTS ---
+[2026-12-16T19:56:39.760639+00:00] [stage_1_detect] Classified signal as TRUE_INCIDENT | domain=schema_or_data_contract_change | severity=P2
+[2026-12-16T19:56:39.805030+00:00] [stage_2_investigate] Completed 3 investigation step(s) across ['logs_tool', 'schema_registry_tool', 'repo_git_tool']; converged=True (converged_high_confidence_corroborated).
+[2026-12-16T19:56:39.807034+00:00] [stage_3_diagnose] Diagnosed domain=schema_or_data_contract_change | true_incident=True | confidence=0.95 (HIGH_CONFIDENCE)
+[2026-12-16T19:56:39.809058+00:00] [stage_4_recommend] Prepared 2 advisory (non-executed) remediation step(s); risk=MEDIUM.
+[2026-12-16T19:56:40.027674+00:00] [stage_5_package_and_halt] Emitted Approval Package PKG-INC-2026-0101-run-99eb625a (rev 1) and HALTED at status=PENDING_HUMAN_APPROVAL (auto_executed=False).
+
+--- INVESTIGATION STEPS ---
+[Step 1] (2026-12-16T19:56:39.777752+00:00) latency=15.91ms | tool=logs_tool params={"service": "shipment-events-ingestor", "limit": 50}
+  Thought : Testing leading hypothesis H-01 (schema_or_data_contract_change, conf=0.68) by querying read-only 'logs_tool' for corroborating or refuting evidence.
+  Evidence: ['EV-001'] | EV-001: Retrieved 4 log entries (3 ERROR/FATAL, 0 WARN) from pipeline.jsonl.
+  HypUpd  : H-01 0.68 -> 0.92 [SUPPORTED] Log error signatures align with schema_or_data_contract_change (EV-001).
+  HypUpd  : H-03 0.25 -> 0.02 [REFUTED] Logs show 3 active ERROR/FATAL entries (EV-001).
+  HypUpd  : H-04 0.35 -> 0.51 [INVESTIGATING] Log error signatures align with sql_or_transformation_error (EV-001).
+  HypUpd  : H-05 0.35 -> 0.47 [INVESTIGATING] Log error signatures align with gcp_service_degradation_or_misconfiguration (EV-001).
+  Decision: CONTINUE_INVESTIGATION
+[Step 2] (2026-12-16T19:56:39.787515+00:00) latency=10.01ms | tool=schema_registry_tool params={}
+  Thought : Testing leading hypothesis H-01 (schema_or_data_contract_change, conf=0.92) by querying read-only 'schema_registry_tool' for corroborating or refuting evidence.
+  Evidence: ['EV-002'] | EV-002: Inspected 1 schema subject(s); 1 exhibit breaking schema/data-contract drift.
+  HypUpd  : H-01 0.92 -> 0.98 [SUPPORTED] Schema registry confirms 1 breaking contract change(s) (EV-002).
+  HypUpd  : H-03 0.02 -> 0.02 [REFUTED] Updated confidence 0.02 -> 0.02 from step 2 evidence.
+  Decision: CONTINUE_INVESTIGATION
+[Step 3] (2026-12-16T19:56:39.804405+00:00) latency=16.99ms | tool=repo_git_tool params={"action": "inspect"}
+  Thought : Testing leading hypothesis H-01 (schema_or_data_contract_change, conf=0.98) by querying read-only 'repo_git_tool' for corroborating or refuting evidence.
+  Evidence: ['EV-003', 'EV-004'] | EV-003: Retrieved 1 recent git commit(s) and diffs. | EV-004: Read 1 repository source/SQL file(s): consumer_ingest.py.
+  HypUpd  : H-01 0.98 -> 0.98 [SUPPORTED] Recent commit e41b9c20 altered schema/field definitions (EV-003).
+  Decision: CONVERGED_STOP
+
+--- SECURITY EVENTS ---
+No security guardrail anomalies triggered.

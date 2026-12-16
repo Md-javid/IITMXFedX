@@ -1,0 +1,23 @@
+{
+  "signal_id": "INC-2026-0101",
+  "source": "cloud_monitoring_alert",
+  "title": "High Deserialization Failure Rate on shipment-events-ingestor",
+  "description": "Streaming ingestion job shipment-events-ingestor is failing 98.4% of incoming shipment_events messages with KeyError on expected weight column and schema mismatch exceptions.",
+  "timestamp": "2026-12-16T08:15:00Z",
+  "service": "shipment-events-ingestor",
+  "environment": "production",
+  "severity_hint": "P2",
+  "alert_type": "pipeline_failure",
+  "metrics_snapshot": {
+    "error_rate": 0.984,
+    "threshold": 0.01,
+    "current_value": 0.984,
+    "dlq_messages_per_min": 4120,
+    "duration_seconds": 900
+  },
+  "tags": {
+    "team": "data-platform",
+    "pipeline": "shipment-tracking",
+    "topic": "prod.shipment.events.v2"
+  }
+}

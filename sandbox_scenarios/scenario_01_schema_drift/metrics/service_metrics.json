@@ -1,0 +1,32 @@
+{
+  "series": [
+    {
+      "metric_name": "ingestor_deserialization_error_rate",
+      "service": "shipment-events-ingestor",
+      "unit": "ratio",
+      "baseline": 0.001,
+      "threshold": 0.01,
+      "notes": "Sustained near-100% failure starting immediately after 08:10Z schema update.",
+      "points": [
+        {"timestamp": "2026-12-16T08:00:00Z", "value": 0.001},
+        {"timestamp": "2026-12-16T08:05:00Z", "value": 0.001},
+        {"timestamp": "2026-12-16T08:10:00Z", "value": 0.002},
+        {"timestamp": "2026-12-16T08:12:00Z", "value": 0.962},
+        {"timestamp": "2026-12-16T08:15:00Z", "value": 0.984}
+      ]
+    },
+    {
+      "metric_name": "dlq_inflow_rate",
+      "service": "shipment-events-ingestor",
+      "unit": "msgs/min",
+      "baseline": 2.0,
+      "threshold": 50.0,
+      "notes": "DLQ backlog growing continuously.",
+      "points": [
+        {"timestamp": "2026-12-16T08:05:00Z", "value": 1.0},
+        {"timestamp": "2026-12-16T08:12:00Z", "value": 3890.0},
+        {"timestamp": "2026-12-16T08:15:00Z", "value": 4120.0}
+      ]
+    }
+  ]
+}

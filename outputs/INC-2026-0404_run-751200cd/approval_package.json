@@ -1,0 +1,300 @@
+{
+  "package_id": "PKG-INC-2026-0404-run-751200cd",
+  "run_id": "run-751200cd",
+  "incident_id": "INC-2026-0404",
+  "revision": 1,
+  "parent_package_id": null,
+  "reviewer_feedback_incorporated": null,
+  "source_scenario_dir": "C:/Users/conne/OneDrive/Desktop/FedX IITM/sandbox_scenarios/scenario_04_false_alarm",
+  "generated_at": "2026-12-16T19:56:41.232181+00:00",
+  "execution_level": 2,
+  "status": "PENDING_HUMAN_APPROVAL",
+  "auto_executed": false,
+  "supported_human_actions": [
+    "APPROVE",
+    "REJECT",
+    "SEND_BACK"
+  ],
+  "signal": {
+    "signal_id": "INC-2026-0404",
+    "source": "prometheus_alertmanager",
+    "title": "Brief p99 Latency Spike on parcel-tracking-api (Auto-Resolved)",
+    "description": "Transient p99 latency spike reached 680ms (threshold 500ms) for 75 seconds during scheduled synthetic cache warmup and auto-resolved back to 145ms.",
+    "timestamp": "2026-12-16T06:02:15Z",
+    "service": "parcel-tracking-api",
+    "environment": "production",
+    "severity_hint": "P3",
+    "alert_type": "metric_spike",
+    "metrics_snapshot": {
+      "metric_name": "http_request_duration_p99_ms",
+      "threshold": 500.0,
+      "peak_value": 680.0,
+      "current_value": 145.0,
+      "error_rate": 0.0,
+      "duration_seconds": 75,
+      "auto_resolved": true
+    },
+    "tags": {
+      "state": "resolved",
+      "trigger": "synthetic_warmup_window"
+    },
+    "raw_payload": {}
+  },
+  "detection": {
+    "signal_id": "INC-2026-0404",
+    "classification": "TRUE_INCIDENT",
+    "is_true_incident": true,
+    "failure_domain": "framework_or_application_code_defect",
+    "secondary_domains": [],
+    "severity": "P3",
+    "rationale": "Signal indicates an active anomaly affecting 'parcel-tracking-api' in 'production' with primary domain alignment 'framework_or_application_code_defect'. Proceeding to iterative read-only hypothesis verification.",
+    "initial_confidence": 0.61,
+    "indicators_observed": [
+      "Signal payload indicates auto-resolution or recovery.",
+      "Current metric value (145.0) is already at or below threshold (500.0).",
+      "Short anomaly duration (75s) suggests possible transient spike.",
+      "Observed error_rate is 0.0%.",
+      "Alert metadata contains transient/noise descriptors.",
+      "Active failure/error descriptors detected in alert payload."
+    ],
+    "recommended_first_checks": [
+      "logs_tool",
+      "repo_git_tool",
+      "metrics_tool",
+      "incident_history_tool"
+    ]
+  },
+  "diagnosis": {
+    "is_true_incident": false,
+    "failure_domain": "false_alarm_or_transient_noise",
+    "severity": "NONE",
+    "epistemic_status": "FALSE_ALARM_VERIFIED",
+    "primary_root_cause": "FALSE ALARM (Transient Noise): Alert 'Brief p99 Latency Spike on parcel-tracking-api (Auto-Resolved)' on 'parcel-tracking-api' was a brief transient anomaly that self-recovered to baseline with zero sustained threshold breaches and zero ERROR/FATAL log entries across verified telemetry.",
+    "root_cause_evidence_ids": [
+      "EV-003",
+      "EV-001",
+      "EV-004"
+    ],
+    "causal_chain": [
+      {
+        "step_order": 1,
+        "stage_label": "OBSERVATION",
+        "component": "parcel-tracking-api",
+        "description": "Analyzed 2 metric series (0 sustained breach, 1 recovered/transient).",
+        "timestamp": "2026-12-16T05:55:00Z",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "step_order": 2,
+        "stage_label": "OBSERVATION",
+        "component": "parcel-tracking-api",
+        "description": "Retrieved 3 log entries (0 ERROR/FATAL, 0 WARN) from api_gateway.jsonl.",
+        "timestamp": "2026-12-16T06:00:00Z",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "step_order": 3,
+        "stage_label": "OBSERVATION",
+        "component": "incident_knowledge_base",
+        "description": "Retrieved 1 relevant historical incident record(s).",
+        "timestamp": "2026-11-28",
+        "evidence_ids": [
+          "EV-004"
+        ]
+      }
+    ],
+    "incident_timeline": [
+      {
+        "timestamp": "2026-12-16T05:55:00Z",
+        "source": "metrics:parcel-tracking-api",
+        "event_type": "METRIC_OBSERVATION",
+        "summary": "http_request_duration_p99_ms: baseline=140.0, peak=680.0, latest=145.0 (recovered to baseline).",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T05:55:00Z",
+        "source": "metrics:parcel-tracking-api",
+        "event_type": "METRIC_OBSERVATION",
+        "summary": "http_5xx_error_rate: baseline=0.0, peak=0.0, latest=0.0 (normal).",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "confidence_score": 0.92,
+    "confidence_rationale": "High confidence (0.92) false-alarm determination corroborated by 4 independent read-only source(s): metrics returned to baseline, logs show zero errors, and no breaking code/schema/IAM changes occurred.",
+    "alternative_hypotheses": [
+      {
+        "hypothesis_id": "H-01",
+        "statement": "An application or framework code regression introduced unhandled errors in 'parcel-tracking-api'.",
+        "status": "INCONCLUSIVE",
+        "rationale": "Updated confidence 0.61 -> 0.47 from step 3 evidence.",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "hypothesis_id": "H-03",
+        "statement": "An infrastructure configuration drift or resource-limit change destabilized 'parcel-tracking-api'.",
+        "status": "REFUTED",
+        "rationale": "Updated confidence 0.25 -> 0.11 from step 3 evidence.",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "unverified_claims": [],
+    "missing_evidence": [],
+    "citation_verification": {
+      "total_citations_checked": 10,
+      "valid_citations": 10,
+      "invalid_citations_removed": [],
+      "unverified_claims_flagged": [],
+      "all_claims_cited": true
+    }
+  },
+  "remediation": {
+    "advisory_only": true,
+    "summary": "No production code or infrastructure remediation required; 'parcel-tracking-api' recovered cleanly. Recommend tuning alert hysteresis/evaluation window to reduce alert fatigue.",
+    "steps": [
+      {
+        "step_number": 1,
+        "title": "Add sustained-breach hysteresis window to alert policy",
+        "action_type": "monitoring_tuning_proposal",
+        "target_component": "alert_policy:INC-2026-0404",
+        "description": "Require the threshold breach to persist for >= 5 minutes (or 3 consecutive evaluation periods) before paging on-call.",
+        "proposed_patch_or_command": "# ADVISORY DIFF PROPOSAL (NOT EXECUTED)\n--- a/monitoring/alerts.yaml\n+++ b/monitoring/alerts.yaml\n@@ alert_policy @@\n-  for: 1m\n+  for: 5m\n+  auto_resolve_suppression: true",
+        "requires_downtime": false,
+        "estimated_duration_minutes": 10,
+        "executed": false
+      },
+      {
+        "step_number": 2,
+        "title": "Close alert as Verified False Alarm and record signature in KB",
+        "action_type": "runbook_update_proposal",
+        "target_component": "incident_knowledge_base",
+        "description": "Document transient recovery signature so future noisy spikes are triaged rapidly.",
+        "proposed_patch_or_command": "# ADVISORY ONLY: Annotate alert INC-2026-0404 as FALSE_ALARM_VERIFIED.",
+        "requires_downtime": false,
+        "estimated_duration_minutes": 5,
+        "executed": false
+      }
+    ],
+    "risk_assessment": {
+      "overall_risk": "LOW",
+      "risk_factors": [
+        "Overly long alert evaluation windows could delay detection of genuine rapid outages."
+      ],
+      "mitigations": [
+        "Keep evaluation window <= 5m and preserve immediate paging on sustained error rates."
+      ]
+    },
+    "blast_radius": {
+      "affected_services": [
+        "parcel-tracking-api"
+      ],
+      "downstream_consumers": [],
+      "estimated_impact_scope": "Monitoring configuration only; zero runtime service impact.",
+      "change_window_recommendation": "Standard business hours via PR review."
+    },
+    "validation_checks": [
+      {
+        "check_name": "Verify sustained baseline stability",
+        "method": "Query read-only service metrics for 30 minutes post-alert.",
+        "expected_outcome": "Error rate and latency remain within normal SLO baseline.",
+        "verification_query_or_command": "# Read-only metrics query for service='parcel-tracking-api' over last 30m"
+      }
+    ],
+    "rollback_plan": [
+      {
+        "step_number": 1,
+        "trigger_condition": "Missed genuine short-duration degradation after alert tuning.",
+        "description": "Revert monitoring/alerts.yaml evaluation duration back to prior value.",
+        "proposed_command_or_patch": "git revert <alert-tuning-commit-sha>"
+      }
+    ],
+    "prerequisites": [
+      "SRE/on-call confirmation that no customer-visible errors occurred."
+    ],
+    "evidence_ids": [
+      "EV-003",
+      "EV-001",
+      "EV-004"
+    ]
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T06:00:00Z",
+      "summary": "Retrieved 3 log entries (0 ERROR/FATAL, 0 WARN) from api_gateway.jsonl.",
+      "snippet": "[2026-12-16T06:00:00Z] [INFO] [parcel-tracking-api] Scheduled daily synthetic cache warmup started (batch=5000 keys)\n[2026-12-16T06:01:10Z] [INFO] [parcel-tracking-api] Redis edge cache warmed; p99 latency returned to 145ms, HTTP 5xx count = 0\n[2026-12-16T06:02:30Z] [INFO] [parcel-tracking-api] Health check passed acro... [truncated]",
+      "content_sha256": "ce360f87e31d4d3239039baeb27b43b602dba84be2b1c881156223d144b75849",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "git_commit_history",
+      "timestamp": null,
+      "summary": "Repository queried: 0 recent commits found in window.",
+      "snippet": "No recent commits recorded in the investigation time window.",
+      "content_sha256": "d2afdb591a64e5387da0e48f5addbddac35dd3e6359788d4fe09926bc947524a",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "metrics_tool",
+      "source_system": "cloud_monitoring_sandbox",
+      "artifact_type": "metric_timeseries",
+      "timestamp": "2026-12-16T05:55:00Z",
+      "summary": "Analyzed 2 metric series (0 sustained breach, 1 recovered/transient).",
+      "snippet": "Metric http_request_duration_p99_ms (service=parcel-tracking-api, unit=ms): baseline=140.0, peak=680.0, latest=145.0, threshold=500.0, state=RECOVERED_TRANSIENT, window=[2026-12-16T05:55:00Z .. 2026-12-16T06:05:00Z]. Single 75-second transient spike during daily synthetic warmup; fully recovered to baseline.\nMetric htt... [truncated]",
+      "content_sha256": "cad06f7e12d6cc09345985c07ddb7d425c734ae379f205e2b6c681d0a9d1df25",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-004",
+      "tool_name": "incident_history_tool",
+      "source_system": "incident_knowledge_base_sandbox",
+      "artifact_type": "historical_incidents",
+      "timestamp": "2026-11-28",
+      "summary": "Retrieved 1 relevant historical incident record(s).",
+      "snippet": "Past Incident INC-2026-0088 (2026-11-28): False alarm: 06:00 UTC synthetic cache warmup spike on parcel-tracking-api\n  domain=false_alarm_or_transient_noise | resolution_type=false_alarm\n  root_cause=Scheduled 06:00 UTC cache warmup creates a <90s transient p99 spike with zero HTTP 5xx errors.\n  validated_fix=Increase ... [truncated]",
+      "content_sha256": "ec5d461b1e0a68c42147be6e36839e498c015a494c3119f33b3191c41bf4f73e",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ],
+  "security_summary": {
+    "read_only_enforced": true,
+    "total_redactions": 0,
+    "redactions_by_category": {},
+    "prompt_injections_detected": 0,
+    "read_only_violations_blocked": 0,
+    "security_events": []
+  },
+  "human_decision": null,
+  "decision_history": [],
+  "artifact_paths": {
+    "run_dir": "outputs/INC-2026-0404_run-751200cd",
+    "approval_package_json": "outputs/INC-2026-0404_run-751200cd/approval_package.json",
+    "incident_report_md": "outputs/INC-2026-0404_run-751200cd/incident_report.md",
+    "incident_report_html": "outputs/INC-2026-0404_run-751200cd/incident_report.html",
+    "trace_json": "outputs/INC-2026-0404_run-751200cd/trace.json",
+    "trace_log": "outputs/INC-2026-0404_run-751200cd/trace.log",
+    "usage_declaration_json": "outputs/INC-2026-0404_run-751200cd/usage_declaration.json"
+  }
+}

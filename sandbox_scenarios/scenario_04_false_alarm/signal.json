@@ -1,0 +1,24 @@
+{
+  "signal_id": "INC-2026-0404",
+  "source": "prometheus_alertmanager",
+  "title": "Brief p99 Latency Spike on parcel-tracking-api (Auto-Resolved)",
+  "description": "Transient p99 latency spike reached 680ms (threshold 500ms) for 75 seconds during scheduled synthetic cache warmup and auto-resolved back to 145ms.",
+  "timestamp": "2026-12-16T06:02:15Z",
+  "service": "parcel-tracking-api",
+  "environment": "production",
+  "severity_hint": "P3",
+  "alert_type": "metric_spike",
+  "metrics_snapshot": {
+    "metric_name": "http_request_duration_p99_ms",
+    "threshold": 500.0,
+    "peak_value": 680.0,
+    "current_value": 145.0,
+    "error_rate": 0.0,
+    "duration_seconds": 75,
+    "auto_resolved": true
+  },
+  "tags": {
+    "state": "resolved",
+    "trigger": "synthetic_warmup_window"
+  }
+}

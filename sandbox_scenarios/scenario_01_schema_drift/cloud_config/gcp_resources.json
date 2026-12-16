@@ -1,0 +1,16 @@
+{
+  "resources": [
+    {
+      "name": "shipment-events-ingestor",
+      "type": "dataflow_streaming_job",
+      "region": "us-central1",
+      "downstream_consumers": ["eta-prediction-feature-store", "billing-reconciliation-job"]
+    }
+  ],
+  "service_health": [
+    {"service": "cloud_pubsub", "region": "us-central1", "status": "healthy"},
+    {"service": "cloud_dataflow", "region": "us-central1", "status": "healthy"}
+  ],
+  "audit_events": [],
+  "config_diffs": []
+}

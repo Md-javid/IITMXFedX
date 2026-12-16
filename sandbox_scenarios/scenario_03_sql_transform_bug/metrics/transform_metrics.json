@@ -1,0 +1,17 @@
+{
+  "series": [
+    {
+      "metric_name": "dbt_model_failure_rate",
+      "service": "route-efficiency-mart",
+      "unit": "ratio",
+      "baseline": 0.0,
+      "threshold": 0.01,
+      "notes": "Model failed on first run after commit a7f3c91d deployed at 11:18Z.",
+      "points": [
+        {"timestamp": "2026-12-16T09:30:00Z", "value": 0.0},
+        {"timestamp": "2026-12-16T10:30:00Z", "value": 0.0},
+        {"timestamp": "2026-12-16T11:31:00Z", "value": 1.0}
+      ]
+    }
+  ]
+}

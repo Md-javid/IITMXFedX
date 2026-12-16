@@ -1,0 +1,281 @@
+{
+  "run_id": "run-bf9a2cc6",
+  "incident_id": "INC-2026-0303",
+  "generated_at": "2026-12-16T19:56:40.786159+00:00",
+  "framework_name": "incident-intelligence-agent",
+  "framework_version": "1.0.0",
+  "execution_level": 2,
+  "model_provider": "local_analytical",
+  "model_name": "local-analytical-v1",
+  "model_version": "2026.12-deterministic",
+  "temperature": 0.0,
+  "seed": 42,
+  "max_steps": 10,
+  "config_snapshot": {
+    "framework": {
+      "name": "incident-intelligence-agent",
+      "version": "1.0.0",
+      "strict_read_only": true,
+      "mandatory_human_approval_gate": true,
+      "allow_auto_execution": false
+    },
+    "llm": {
+      "provider": "local_analytical",
+      "model_name": "local-analytical-v1",
+      "model_version": "2026.12-deterministic",
+      "temperature": 0.0,
+      "seed": 42,
+      "max_output_tokens": 2048,
+      "timeout_seconds": 60,
+      "max_retries": 2,
+      "base_url": null
+    },
+    "investigation": {
+      "max_steps": 10,
+      "max_tool_calls": 15,
+      "convergence_confidence_threshold": 0.82,
+      "min_independent_sources_for_high_confidence": 2,
+      "weak_evidence_confidence_ceiling": 0.55,
+      "false_alarm_recovery_window_minutes": 10
+    },
+    "security": {
+      "redaction": {
+        "enabled": true,
+        "mask_emails": true,
+        "mask_ip_addresses": true,
+        "preserve_loopback_ips": true,
+        "mask_phone_numbers": true,
+        "mask_credit_cards": true,
+        "mask_ssn_gov_ids": true,
+        "mask_api_keys_and_tokens": true,
+        "mask_connection_strings": true,
+        "mask_private_keys": true,
+        "entropy_detection_enabled": true,
+        "entropy_threshold": 4.3,
+        "entropy_min_length": 20
+      },
+      "prompt_injection": {
+        "enabled": true,
+        "wrap_untrusted_delimiters": true,
+        "strip_control_sequences": true,
+        "block_policy_override_outputs": true,
+        "record_security_events": true
+      },
+      "read_only_guard": {
+        "enabled": true,
+        "enforce_sandbox_path_containment": true,
+        "blocked_sql_keywords": [
+          "INSERT",
+          "UPDATE",
+          "DELETE",
+          "DROP",
+          "ALTER",
+          "TRUNCATE",
+          "CREATE",
+          "REPLACE",
+          "MERGE",
+          "GRANT",
+          "REVOKE",
+          "EXEC",
+          "EXECUTE",
+          "CALL",
+          "COPY"
+        ],
+        "blocked_action_verbs": [
+          "write",
+          "modify",
+          "patch",
+          "put",
+          "post",
+          "delete",
+          "remove",
+          "destroy",
+          "deploy",
+          "apply",
+          "commit",
+          "push",
+          "merge",
+          "mutate",
+          "execute_remediation",
+          "auto_approve",
+          "set_policy",
+          "grant_role",
+          "revoke_role",
+          "restart",
+          "scale",
+          "rollback_execute"
+        ]
+      }
+    },
+    "output": {
+      "directory": "outputs",
+      "write_json_package": true,
+      "write_markdown_report": true,
+      "write_trace_json": true,
+      "write_trace_log": true,
+      "write_usage_declaration": true
+    }
+  },
+  "config_sha256": "5c3818b4a49d19e9802131e881df772012dc59ac8219dcf2437ea66102203aa1",
+  "prompt_versions": [
+    {
+      "stage": "stage_1_detect",
+      "prompt_name": "observe_and_detect",
+      "version": "1.1.0",
+      "sha256": "2c21f80e984857ffa639c2e70f3493e1d3774945f7d7ada57e923d88d8b42c6a"
+    },
+    {
+      "stage": "stage_2_investigate",
+      "prompt_name": "hypothesis_investigation_step",
+      "version": "1.1.0",
+      "sha256": "fd07cdda417d5f93c5bb1fb9957576388ad6860f18b5ff09a92e106acdaf02c7"
+    },
+    {
+      "stage": "stage_3_diagnose",
+      "prompt_name": "root_cause_diagnosis",
+      "version": "1.1.0",
+      "sha256": "9b239266e13695d84347d07a8d81438e8be63ad560dae902c20a7705a9a78117"
+    },
+    {
+      "stage": "stage_4_recommend",
+      "prompt_name": "remediation_recommendation",
+      "version": "1.1.0",
+      "sha256": "6e12f6ad05a2a2ab3c6a6f2dcd06f73e61ad33762d45cacbcf7d30f968f2f43e"
+    }
+  ],
+  "stage_telemetry": [
+    {
+      "stage_name": "stage_1_detect",
+      "started_at": "2026-12-16T19:56:40.742129+00:00",
+      "completed_at": "2026-12-16T19:56:40.744926+00:00",
+      "latency_ms": 2.51,
+      "llm_calls": 1,
+      "input_tokens": 808,
+      "output_tokens": 202,
+      "total_tokens": 1010,
+      "tool_calls": 0
+    },
+    {
+      "stage_name": "stage_2_investigate",
+      "started_at": "2026-12-16T19:56:40.744926+00:00",
+      "completed_at": "2026-12-16T19:56:40.782831+00:00",
+      "latency_ms": 37.72,
+      "llm_calls": 3,
+      "input_tokens": 6765,
+      "output_tokens": 284,
+      "total_tokens": 7049,
+      "tool_calls": 3
+    },
+    {
+      "stage_name": "stage_3_diagnose",
+      "started_at": "2026-12-16T19:56:40.782831+00:00",
+      "completed_at": "2026-12-16T19:56:40.784731+00:00",
+      "latency_ms": 2.02,
+      "llm_calls": 1,
+      "input_tokens": 2082,
+      "output_tokens": 1146,
+      "total_tokens": 3228,
+      "tool_calls": 0
+    },
+    {
+      "stage_name": "stage_4_recommend",
+      "started_at": "2026-12-16T19:56:40.784731+00:00",
+      "completed_at": "2026-12-16T19:56:40.786159+00:00",
+      "latency_ms": 1.2,
+      "llm_calls": 1,
+      "input_tokens": 2278,
+      "output_tokens": 868,
+      "total_tokens": 3146,
+      "tool_calls": 0
+    },
+    {
+      "stage_name": "stage_5_package_and_halt",
+      "started_at": "2026-12-16T19:56:40.786159+00:00",
+      "completed_at": "2026-12-16T19:56:40.973521+00:00",
+      "latency_ms": 187.23,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "tool_calls": 0
+    }
+  ],
+  "total_llm_calls": 6,
+  "total_input_tokens": 11933,
+  "total_output_tokens": 2500,
+  "total_tokens": 14433,
+  "total_tool_calls": 3,
+  "total_latency_ms": 230.68,
+  "redactions_applied": 0,
+  "injection_attempts_blocked": 0,
+  "external_services_used": [
+    {
+      "service_name": "cloud_logging_sandbox",
+      "adapter_type": "local_sandbox_readonly",
+      "access_mode": "READ_ONLY",
+      "call_count": 1
+    },
+    {
+      "service_name": "cloud_monitoring_sandbox",
+      "adapter_type": "local_sandbox_readonly",
+      "access_mode": "READ_ONLY",
+      "call_count": 1
+    },
+    {
+      "service_name": "git_repository_sandbox",
+      "adapter_type": "local_sandbox_readonly",
+      "access_mode": "READ_ONLY",
+      "call_count": 1
+    }
+  ],
+  "open_source_attributions": [
+    {
+      "name": "pydantic",
+      "category": "library",
+      "license": "MIT",
+      "purpose": "Strict v2 schema validation and literal safety-invariant locks"
+    },
+    {
+      "name": "PyYAML",
+      "category": "library",
+      "license": "MIT",
+      "purpose": "Configuration parsing for agent_config.yaml"
+    },
+    {
+      "name": "httpx",
+      "category": "library",
+      "license": "BSD-3-Clause",
+      "purpose": "Read-only REST client for LLM providers and live GCP connectors"
+    },
+    {
+      "name": "rich",
+      "category": "library",
+      "license": "MIT",
+      "purpose": "Terminal formatting and live demo summary tables"
+    },
+    {
+      "name": "fastapi",
+      "category": "library",
+      "license": "MIT",
+      "purpose": "Local read-only Incident Review Workbench web UI API"
+    },
+    {
+      "name": "uvicorn",
+      "category": "library",
+      "license": "BSD-3-Clause",
+      "purpose": "ASGI server for local Incident Review Workbench UI"
+    },
+    {
+      "name": "python-dotenv",
+      "category": "library",
+      "license": "BSD-3-Clause",
+      "purpose": "Environment variable loading from .env"
+    },
+    {
+      "name": "local_analytical:local-analytical-v1",
+      "category": "model_provider",
+      "license": "MIT (In-repo deterministic analytical engine)",
+      "purpose": "Reasoning engine for 5-stage incident intelligence workflow"
+    }
+  ]
+}

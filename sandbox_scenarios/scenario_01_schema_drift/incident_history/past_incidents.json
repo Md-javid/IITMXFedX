@@ -1,0 +1,13 @@
+{
+  "incidents": [
+    {
+      "incident_id": "INC-2026-0042",
+      "date": "2026-09-14",
+      "title": "Breaking Avro field rename broke parcel-events consumer",
+      "failure_domain": "schema_or_data_contract_change",
+      "resolution_type": "schema_backward_compat_restore",
+      "root_cause": "Schema registry compatibility mode was set to NONE, allowing field deletion without consumer migration.",
+      "validated_fix": "Restore deprecated field alias, enable BACKWARD compatibility mode, and replay DLQ."
+    }
+  ]
+}

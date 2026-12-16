@@ -1,0 +1,13 @@
+{
+  "incidents": [
+    {
+      "incident_id": "INC-2026-0088",
+      "date": "2026-11-28",
+      "title": "False alarm: 06:00 UTC synthetic cache warmup spike on parcel-tracking-api",
+      "failure_domain": "false_alarm_or_transient_noise",
+      "resolution_type": "false_alarm",
+      "root_cause": "Scheduled 06:00 UTC cache warmup creates a <90s transient p99 spike with zero HTTP 5xx errors.",
+      "validated_fix": "Increase alert evaluation duration from 1m to 5m; no service intervention required."
+    }
+  ]
+}

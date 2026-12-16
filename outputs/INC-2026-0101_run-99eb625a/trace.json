@@ -1,0 +1,262 @@
+{
+  "run_id": "run-99eb625a",
+  "incident_id": "INC-2026-0101",
+  "started_at": "2026-12-16T19:56:39.757239+00:00",
+  "completed_at": "2026-12-16T19:56:39.809058+00:00",
+  "status": "PENDING_HUMAN_APPROVAL",
+  "stage_events": [
+    {
+      "stage": "stage_1_detect",
+      "timestamp": "2026-12-16T19:56:39.760639+00:00",
+      "summary": "Classified signal as TRUE_INCIDENT | domain=schema_or_data_contract_change | severity=P2",
+      "details": {
+        "signal_id": "INC-2026-0101",
+        "classification": "TRUE_INCIDENT",
+        "is_true_incident": true,
+        "failure_domain": "schema_or_data_contract_change",
+        "secondary_domains": [
+          "data_pipeline_failure"
+        ],
+        "severity": "P2",
+        "rationale": "Signal indicates an active anomaly affecting 'shipment-events-ingestor' in 'production' with primary domain alignment 'schema_or_data_contract_change'. Proceeding to iterative read-only hypothesis verification.",
+        "initial_confidence": 0.78,
+        "indicators_observed": [
+          "Active failure/error descriptors detected in alert payload.",
+          "Non-zero error_rate reported (0.984)."
+        ],
+        "recommended_first_checks": [
+          "logs_tool",
+          "schema_registry_tool",
+          "repo_git_tool",
+          "metrics_tool"
+        ]
+      }
+    },
+    {
+      "stage": "stage_2_investigate",
+      "timestamp": "2026-12-16T19:56:39.805030+00:00",
+      "summary": "Completed 3 investigation step(s) across ['logs_tool', 'schema_registry_tool', 'repo_git_tool']; converged=True (converged_high_confidence_corroborated).",
+      "details": {
+        "stop_reason": "converged_high_confidence_corroborated",
+        "converged": true,
+        "missing_sources": [],
+        "conflicting_signals": false
+      }
+    },
+    {
+      "stage": "stage_3_diagnose",
+      "timestamp": "2026-12-16T19:56:39.807034+00:00",
+      "summary": "Diagnosed domain=schema_or_data_contract_change | true_incident=True | confidence=0.95 (HIGH_CONFIDENCE)",
+      "details": {
+        "root_cause_evidence_ids": [
+          "EV-002",
+          "EV-003",
+          "EV-001"
+        ],
+        "citation_verification": {
+          "total_citations_checked": 15,
+          "valid_citations": 15,
+          "invalid_citations_removed": [],
+          "unverified_claims_flagged": [],
+          "all_claims_cited": true
+        }
+      }
+    },
+    {
+      "stage": "stage_4_recommend",
+      "timestamp": "2026-12-16T19:56:39.809058+00:00",
+      "summary": "Prepared 2 advisory (non-executed) remediation step(s); risk=MEDIUM.",
+      "details": {
+        "advisory_only": true
+      }
+    },
+    {
+      "stage": "stage_5_package_and_halt",
+      "timestamp": "2026-12-16T19:56:40.027674+00:00",
+      "summary": "Emitted Approval Package PKG-INC-2026-0101-run-99eb625a (rev 1) and HALTED at status=PENDING_HUMAN_APPROVAL (auto_executed=False).",
+      "details": {
+        "run_dir": "outputs/INC-2026-0101_run-99eb625a",
+        "approval_package_json": "outputs/INC-2026-0101_run-99eb625a/approval_package.json",
+        "incident_report_md": "outputs/INC-2026-0101_run-99eb625a/incident_report.md",
+        "incident_report_html": "outputs/INC-2026-0101_run-99eb625a/incident_report.html",
+        "trace_json": "outputs/INC-2026-0101_run-99eb625a/trace.json",
+        "trace_log": "outputs/INC-2026-0101_run-99eb625a/trace.log",
+        "usage_declaration_json": "outputs/INC-2026-0101_run-99eb625a/usage_declaration.json"
+      }
+    }
+  ],
+  "investigation_steps": [
+    {
+      "step_number": 1,
+      "thought": "Testing leading hypothesis H-01 (schema_or_data_contract_change, conf=0.68) by querying read-only 'logs_tool' for corroborating or refuting evidence.",
+      "selected_tool": "logs_tool",
+      "tool_params": {
+        "service": "shipment-events-ingestor",
+        "limit": 50
+      },
+      "evidence_ids_collected": [
+        "EV-001"
+      ],
+      "masked_snippet": "EV-001: Retrieved 4 log entries (3 ERROR/FATAL, 0 WARN) from pipeline.jsonl.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.68,
+          "new_confidence": 0.92,
+          "new_status": "SUPPORTED",
+          "reason": "Log error signatures align with schema_or_data_contract_change (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-03",
+          "previous_confidence": 0.25,
+          "new_confidence": 0.02,
+          "new_status": "REFUTED",
+          "reason": "Logs show 3 active ERROR/FATAL entries (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-04",
+          "previous_confidence": 0.35,
+          "new_confidence": 0.51,
+          "new_status": "INVESTIGATING",
+          "reason": "Log error signatures align with sql_or_transformation_error (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-05",
+          "previous_confidence": 0.35,
+          "new_confidence": 0.47,
+          "new_status": "INVESTIGATING",
+          "reason": "Log error signatures align with gcp_service_degradation_or_misconfiguration (EV-001).",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 15.91,
+      "timestamp": "2026-12-16T19:56:39.777752+00:00"
+    },
+    {
+      "step_number": 2,
+      "thought": "Testing leading hypothesis H-01 (schema_or_data_contract_change, conf=0.92) by querying read-only 'schema_registry_tool' for corroborating or refuting evidence.",
+      "selected_tool": "schema_registry_tool",
+      "tool_params": {},
+      "evidence_ids_collected": [
+        "EV-002"
+      ],
+      "masked_snippet": "EV-002: Inspected 1 schema subject(s); 1 exhibit breaking schema/data-contract drift.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.92,
+          "new_confidence": 0.98,
+          "new_status": "SUPPORTED",
+          "reason": "Schema registry confirms 1 breaking contract change(s) (EV-002).",
+          "cited_evidence_ids": [
+            "EV-002"
+          ]
+        },
+        {
+          "hypothesis_id": "H-03",
+          "previous_confidence": 0.02,
+          "new_confidence": 0.02,
+          "new_status": "REFUTED",
+          "reason": "Updated confidence 0.02 -> 0.02 from step 2 evidence.",
+          "cited_evidence_ids": [
+            "EV-002"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 10.01,
+      "timestamp": "2026-12-16T19:56:39.787515+00:00"
+    },
+    {
+      "step_number": 3,
+      "thought": "Testing leading hypothesis H-01 (schema_or_data_contract_change, conf=0.98) by querying read-only 'repo_git_tool' for corroborating or refuting evidence.",
+      "selected_tool": "repo_git_tool",
+      "tool_params": {
+        "action": "inspect"
+      },
+      "evidence_ids_collected": [
+        "EV-003",
+        "EV-004"
+      ],
+      "masked_snippet": "EV-003: Retrieved 1 recent git commit(s) and diffs. | EV-004: Read 1 repository source/SQL file(s): consumer_ingest.py.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.98,
+          "new_confidence": 0.98,
+          "new_status": "SUPPORTED",
+          "reason": "Recent commit e41b9c20 altered schema/field definitions (EV-003).",
+          "cited_evidence_ids": [
+            "EV-003"
+          ]
+        }
+      ],
+      "decision": "CONVERGED_STOP",
+      "latency_ms": 16.99,
+      "timestamp": "2026-12-16T19:56:39.804405+00:00"
+    }
+  ],
+  "security_events": [],
+  "evidence_summaries": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T08:05:10Z",
+      "summary": "Retrieved 4 log entries (3 ERROR/FATAL, 0 WARN) from pipeline.jsonl.",
+      "snippet": "[2026-12-16T08:05:10Z] [INFO] [shipment-events-ingestor] Consumed batch_id=98420 successfully (rows=1200, schema_version=4)\n[2026-12-16T08:11:02Z] [ERROR] [shipment-events-ingestor] Schema deserialization failed for topic prod.shipment.events.v2: KeyError('package_weight_kg') - required field missing in payload (schema... [truncated]",
+      "content_sha256": "1ca58035a5b0efbc262e1eb8184fa3650e7cb77d2ee62072e316efda22ffd4f9",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "schema_registry_tool",
+      "source_system": "schema_registry_sandbox",
+      "artifact_type": "schema_registry_diff",
+      "timestamp": "2026-12-16T08:09:45Z",
+      "summary": "Inspected 1 schema subject(s); 1 exhibit breaking schema/data-contract drift.",
+      "snippet": "Subject: prod.shipment.events.v2-value (compatibility=NONE, owner=shipment-producer-team, consumers=['shipment-events-ingestor', 'eta-prediction-feature-store', 'billing-reconciliation-job'], updated=2026-12-16T08:09:45Z)\n  breaking_change=True | removed=['package_weight_kg'] | added=['gross_weight_kilograms'] | change... [truncated]",
+      "content_sha256": "1f917181a6ac366baa8e95f86e7564248d0369914dc0391ef39e20c34e5b23bd",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "git_commit_history",
+      "timestamp": "2026-12-16T08:08:30Z",
+      "summary": "Retrieved 1 recent git commit(s) and diffs.",
+      "snippet": "Commit e41b9c20f8 | 2026-12-16T08:08:30Z | author=upstream-producer-ci | msg=chore(schema): rename package_weight_kg to gross_weight_kilograms and stringify declared_value\n  files_changed=['schemas/shipment_event.avsc']\n  diff:\n--- a/schemas/shipment_event.avsc\n+++ b/schemas/shipment_event.avsc\n- {\"name\": \"package_weig... [truncated]",
+      "content_sha256": "7e39477faaa764e5cfb30f4c6543b3bd924ea1be1dc6c036236b7c0085402280",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-004",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "repository_source_files",
+      "timestamp": null,
+      "summary": "Read 1 repository source/SQL file(s): consumer_ingest.py.",
+      "snippet": "--- FILE: consumer_ingest.py ---\n\"\"\"Consumer ingestion mapping for shipment_events.\"\"\"\n\ndef transform_event(record: dict) -> dict:\n    return {\n        \"tracking_id\": record[\"tracking_id\"],\n        \"hub_code\": record[\"hub_code\"],\n        \"weight_kg\": float(record[\"package_weight_kg\"]),\n        \"declared_value_usd\": flo... [truncated]",
+      "content_sha256": "48896f87161625b16e1a4d42130deb09a17475b302ba4a2d2732c03537258e4d",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ]
+}

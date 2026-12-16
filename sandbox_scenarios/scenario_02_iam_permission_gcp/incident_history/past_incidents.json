@@ -1,0 +1,13 @@
+{
+  "incidents": [
+    {
+      "incident_id": "INC-2026-0079",
+      "date": "2026-10-22",
+      "title": "BigQuery nightly load blocked after IAM policy pruning",
+      "failure_domain": "auth_iam_and_connectivity_failure",
+      "resolution_type": "iam_least_privilege_restore",
+      "root_cause": "Automated IAM hygiene script removed roles/bigquery.dataEditor binding from ETL service account.",
+      "validated_fix": "Restore roles/bigquery.dataEditor binding via Terraform IAM PR and retry Composer DAG."
+    }
+  ]
+}

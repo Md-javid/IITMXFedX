@@ -1,0 +1,13 @@
+{
+  "incidents": [
+    {
+      "incident_id": "INC-2026-0055",
+      "date": "2026-08-19",
+      "title": "BigQuery division-by-zero in hub transfer SQL model",
+      "failure_domain": "sql_or_transformation_error",
+      "resolution_type": "sql_safe_divide_patch",
+      "root_cause": "Local hub-transfer rows legitimately record total_billable_miles = 0; unguarded division aborted query.",
+      "validated_fix": "Use SAFE_DIVIDE(numerator, NULLIF(denominator, 0)) and add zero-denominator dbt unit test."
+    }
+  ]
+}

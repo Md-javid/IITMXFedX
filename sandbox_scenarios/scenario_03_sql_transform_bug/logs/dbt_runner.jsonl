@@ -1,0 +1,3 @@
+{"timestamp": "2026-12-16T11:30:05Z", "level": "INFO", "service": "route-efficiency-mart", "message": "Running dbt model models/route_efficiency_daily.sql against analytics_ops.shipments_hourly"}
+{"timestamp": "2026-12-16T11:31:18Z", "level": "ERROR", "service": "route-efficiency-mart", "message": "BigQuery SQL execution failed: Division by zero: 1420.5 / 0 while evaluating expression total_fuel_cost_usd / total_billable_miles in models/route_efficiency_daily.sql"}
+{"timestamp": "2026-12-16T11:31:20Z", "level": "FATAL", "service": "route-efficiency-mart", "message": "dbt run aborted with exit_code=1; downstream executive KPI marts skipped."}

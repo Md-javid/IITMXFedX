@@ -1,0 +1,32 @@
+{
+  "series": [
+    {
+      "metric_name": "http_request_duration_p99_ms",
+      "service": "parcel-tracking-api",
+      "unit": "ms",
+      "baseline": 140.0,
+      "threshold": 500.0,
+      "notes": "Single 75-second transient spike during daily synthetic warmup; fully recovered to baseline.",
+      "points": [
+        {"timestamp": "2026-12-16T05:55:00Z", "value": 138.0},
+        {"timestamp": "2026-12-16T06:00:00Z", "value": 142.0},
+        {"timestamp": "2026-12-16T06:01:00Z", "value": 680.0},
+        {"timestamp": "2026-12-16T06:02:15Z", "value": 152.0},
+        {"timestamp": "2026-12-16T06:05:00Z", "value": 145.0}
+      ]
+    },
+    {
+      "metric_name": "http_5xx_error_rate",
+      "service": "parcel-tracking-api",
+      "unit": "ratio",
+      "baseline": 0.0,
+      "threshold": 0.01,
+      "notes": "Zero HTTP 5xx errors throughout the entire alert window.",
+      "points": [
+        {"timestamp": "2026-12-16T05:55:00Z", "value": 0.0},
+        {"timestamp": "2026-12-16T06:01:00Z", "value": 0.0},
+        {"timestamp": "2026-12-16T06:05:00Z", "value": 0.0}
+      ]
+    }
+  ]
+}

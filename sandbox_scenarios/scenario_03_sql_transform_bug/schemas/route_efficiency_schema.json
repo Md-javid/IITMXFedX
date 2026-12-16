@@ -1,0 +1,23 @@
+{
+  "subjects": [
+    {
+      "subject": "analytics_ops.shipments_hourly",
+      "compatibility_mode": "BACKWARD",
+      "owner": "ops-warehouse",
+      "consumers": ["route-efficiency-mart", "exec-fleet-dashboard"],
+      "versions": [
+        {
+          "version": 1,
+          "updated_at": "2026-10-01T00:00:00Z",
+          "fields": {
+            "route_date": "date",
+            "hub_id": "string",
+            "route_id": "string",
+            "total_fuel_cost_usd": "float64",
+            "total_billable_miles": "float64"
+          }
+        }
+      ]
+    }
+  ]
+}

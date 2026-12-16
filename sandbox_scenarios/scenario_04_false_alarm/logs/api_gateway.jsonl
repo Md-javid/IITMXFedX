@@ -1,0 +1,3 @@
+{"timestamp": "2026-12-16T06:00:00Z", "level": "INFO", "service": "parcel-tracking-api", "message": "Scheduled daily synthetic cache warmup started (batch=5000 keys)"}
+{"timestamp": "2026-12-16T06:01:10Z", "level": "INFO", "service": "parcel-tracking-api", "message": "Redis edge cache warmed; p99 latency returned to 145ms, HTTP 5xx count = 0"}
+{"timestamp": "2026-12-16T06:02:30Z", "level": "INFO", "service": "parcel-tracking-api", "message": "Health check passed across all 12 replicas; zero customer errors recorded"}
