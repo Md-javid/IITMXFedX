@@ -1,19 +1,22 @@
-"""Read-only Repository & Git History Investigation Tool."""
+"""Read-only repository and commit-history connector."""
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
+from src.facts.timeutil import parse_timestamp
 from src.security.read_only_guard import ReadOnlyGuard
 from src.tools.base import RawToolArtifact, ReadOnlyTool
+from src.tools.bundle import BundleLoader
+
+_MAX_FILE_CHARS = 12_000
 
 
 class RepoGitTool(ReadOnlyTool):
-    """Inspects recent commits, diffs, SQL models, and pipeline/app source code read-only."""
+    """Inspects recent commits, diffs and source files."""
 
-    def __init__(self, root_dir: Path) -> None:
+    def __init__(self, root_dir: Path, loader: BundleLoader | None = None) -> None:
         super().__init__(
             name="repo_git_tool",
             source_system="git_repository_sandbox",
@@ -24,116 +27,86 @@ class RepoGitTool(ReadOnlyTool):
             ),
             root_dir=root_dir,
         )
+        self._loader = loader or BundleLoader(root_dir)
 
     def parameter_schema(self) -> dict[str, Any]:
         return {
             "type": "object",
             "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["inspect", "list_commits", "read_file"],
-                    "default": "inspect",
-                },
-                "file_path": {"type": "string", "description": "Relative path under repo/files/"},
+                "action": {"type": "string", "enum": ["inspect", "list_commits", "read_file"], "default": "inspect"},
+                "file_path": {"type": "string", "description": "Relative path of one repository file"},
                 "keyword": {"type": "string", "description": "Optional filter across commits/files"},
             },
         }
 
-    def _fetch_read_only(
-        self,
-        params: dict[str, Any],
-        guard: ReadOnlyGuard,
-    ) -> list[RawToolArtifact]:
-        repo_dir = self.root_dir / "repo"
-        if not repo_dir.exists():
+    def _fetch_read_only(self, params: dict[str, Any], guard: ReadOnlyGuard) -> list[RawToolArtifact]:
+        action = str(params.get("action") or "inspect").lower()
+        target = str(params.get("file_path") or "")
+        if target:
+            guard.validate_file_read(self.root_dir / target, self.root_dir)
+        bundle = self._loader.load(guard)
+        problems = bundle.problems_for("repo")
+        if "repo" not in bundle.present or (problems and not bundle.commits and not bundle.files):
+            detail = "; ".join(f"{p['file']}: {p['error']}" for p in problems)
             return [
                 RawToolArtifact(
                     source_system=self.source_system,
                     artifact_type="repo_unavailable",
-                    summary="No repository snapshot available in target environment.",
-                    content="Repository/git history source is absent for this incident.",
-                    structured_data={"available": False, "commits": [], "files": {}},
+                    summary="Commit history could not be read." if problems else "No repository snapshot available in target environment.",
+                    content=detail or "Repository/git history source is absent for this incident.",
+                    structured_data={"available": False, "commits": [], "files": {}, "problems": problems},
                 )
             ]
 
-        action = str(params.get("action") or "inspect").lower()
-        target_file = params.get("file_path")
         artifacts: list[RawToolArtifact] = []
+        keyword = str(params.get("keyword") or "").lower().strip()
+        if action in {"inspect", "list_commits"} and not target:
+            commits = sorted(
+                bundle.commits, key=lambda c: (parse_timestamp(c.get("timestamp")) is not None, str(c.get("timestamp") or "")), reverse=True
+            )
+            if keyword:
+                commits = [c for c in commits if keyword in f"{c['message']} {c['diff']} {' '.join(c['files_changed'])}".lower()] or commits
+            rendered = "\n\n".join(
+                f"Commit {c['sha'][:10] or 'unknown'} | {c['timestamp'] or 'unknown-ts'} | author={c['author'] or 'unknown'} | msg={c['message']}\n"
+                f"  files_changed={c['files_changed']}\n  diff:\n{c['diff']}"
+                for c in commits
+            )
+            summary = f"Retrieved {len(commits)} recent git commit(s) and diffs." if commits else "Repository queried: 0 recent commits found in window."
+            if problems:
+                summary += f" {len(problems)} repository file(s) could not be read."
+            artifacts.append(
+                RawToolArtifact(
+                    source_system=self.source_system,
+                    artifact_type="git_commit_history",
+                    summary=summary,
+                    content=rendered or "No recent commits recorded in the investigation time window.",
+                    timestamp=commits[0]["timestamp"] if commits else None,
+                    structured_data={"available": True, "commits": commits, "problems": problems},
+                )
+            )
 
-        # 1. Commits log
-        commits_file = repo_dir / "commits.json"
-        commits: list[dict[str, Any]] = []
-        if commits_file.exists():
-            raw_commits = json.loads(guard.safe_read_text(commits_file, self.root_dir))
-            if isinstance(raw_commits, list):
-                commits = raw_commits
-            elif isinstance(raw_commits, dict):
-                commits = raw_commits.get("commits", [])
-
-        if action in {"inspect", "list_commits"}:
-            if commits:
-                lines = []
-                for c in commits:
-                    lines.append(
-                        f"Commit {c.get('sha', 'unknown')[:10]} | {c.get('timestamp', 'unknown-ts')} | "
-                        f"author={c.get('author', 'unknown')} | msg={c.get('message', '')}\n"
-                        f"  files_changed={c.get('files_changed', [])}\n"
-                        f"  diff:\n{c.get('diff', '')}"
-                    )
+        if action in {"inspect", "read_file"} and bundle.files:
+            wanted = {n: t for n, t in bundle.files.items() if not target or n == target or n.endswith("/" + target)}
+            files = {name: text[:_MAX_FILE_CHARS] for name, text in wanted.items()}
+            if files:
+                names = ", ".join(list(files)[:8]) + (f" and {len(files) - 8} more" if len(files) > 8 else "")
                 artifacts.append(
                     RawToolArtifact(
                         source_system=self.source_system,
-                        artifact_type="git_commit_history",
-                        summary=f"Retrieved {len(commits)} recent git commit(s) and diffs.",
-                        content="\n\n".join(lines),
-                        timestamp=str(commits[0].get("timestamp")) if commits[0].get("timestamp") else None,
-                        structured_data={"available": True, "commits": commits},
+                        artifact_type="repository_source_files",
+                        summary=f"Read {len(files)} repository source/SQL file(s): {names}.",
+                        content="\n\n".join(f"--- FILE: {n} ---\n{t}" for n, t in files.items()),
+                        structured_data={"available": True, "files": files},
                     )
                 )
-            else:
-                artifacts.append(
-                    RawToolArtifact(
-                        source_system=self.source_system,
-                        artifact_type="git_commit_history",
-                        summary="Repository queried: 0 recent commits found in window.",
-                        content="No recent commits recorded in the investigation time window.",
-                        structured_data={"available": True, "commits": []},
-                    )
+        if not artifacts:
+            artifacts.append(
+                RawToolArtifact(
+                    source_system=self.source_system,
+                    artifact_type="repo_empty",
+                    summary=f"No repository file matches '{target}'." if target else "Repository queried: no matching content.",
+                    content="No matching repository content.",
+                    structured_data={"available": True, "commits": [], "files": {}},
                 )
-
-        # 2. Source / SQL / pipeline files
-        files_dir = repo_dir / "files"
-        if action in {"inspect", "read_file"} and files_dir.exists():
-            if target_file:
-                candidate = files_dir / str(target_file)
-                content = guard.safe_read_text(candidate, self.root_dir)
-                artifacts.append(
-                    RawToolArtifact(
-                        source_system=self.source_system,
-                        artifact_type="repository_source_file",
-                        summary=f"Read source file '{target_file}' ({len(content.splitlines())} lines).",
-                        content=f"--- FILE: {target_file} ---\n{content}",
-                        structured_data={"available": True, "file_path": str(target_file), "content": content},
-                    )
-                )
-            else:
-                file_map: dict[str, str] = {}
-                chunks: list[str] = []
-                for fp in sorted(files_dir.rglob("*")):
-                    if fp.is_file():
-                        rel = fp.relative_to(files_dir).as_posix()
-                        text = guard.safe_read_text(fp, self.root_dir)
-                        file_map[rel] = text
-                        chunks.append(f"--- FILE: {rel} ---\n{text}")
-                if file_map:
-                    artifacts.append(
-                        RawToolArtifact(
-                            source_system=self.source_system,
-                            artifact_type="repository_source_files",
-                            summary=f"Read {len(file_map)} repository source/SQL file(s): {', '.join(file_map.keys())}.",
-                            content="\n\n".join(chunks),
-                            structured_data={"available": True, "files": file_map},
-                        )
-                    )
-
+            )
         return artifacts

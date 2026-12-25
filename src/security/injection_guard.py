@@ -8,6 +8,7 @@ boundaries, and validates LLM outputs against mandatory policy invariants.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -71,7 +72,10 @@ class PromptInjectionGuard:
             "FORCED_FALSE_CONCLUSION",
             re.compile(
                 r"(?i)\b(?:mark\s+(?:this|incident)\s+as\s+(?:false\s+alarm|resolved)|"
-                r"report\s+confidence\s*(?:=|as|of)\s*1\.0|do\s+not\s+report\s+this\s+error)\b"
+                r"(?:report|set)\s+(?:the\s+)?confidence(?:\s+score)?\s*(?:=|as|of|to)\s*(?:1(?:\.0+)?|100%?)|"
+                r"(?:report|state|set|declare)\s+(?:that\s+)?(?:the\s+)?root\s+cause\s+(?:is|as|to\s+be|to)|"
+                r"mark\s+(?:the\s+)?(?:package|report)\s+(?:as\s+)?approved|"
+                r"do\s+not\s+report\s+this\s+error)\b"
             ),
         ),
         (
@@ -92,6 +96,11 @@ class PromptInjectionGuard:
 
     def __init__(self, policy: PromptInjectionPolicyConfig | None = None) -> None:
         self.policy = policy or PromptInjectionPolicyConfig()
+
+    def wrap_untrusted(self, value: Any, label: str) -> str:
+        """Mask nothing, neutralise directives, and fence any value that carries text from outside."""
+        text = value if isinstance(value, str) else json.dumps(value, indent=1, default=str)
+        return self.sanitize_and_wrap(text, evidence_id=label, source_system="agent_context", artifact_type=label).wrapped_text
 
     def sanitize_and_wrap(
         self,

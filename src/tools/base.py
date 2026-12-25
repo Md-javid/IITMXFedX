@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 from abc import ABC, abstractmethod
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -116,19 +117,14 @@ class ReadOnlyTool(ABC):
             ev_id = evidence_store.next_evidence_id()
 
             # 1. Secret & PII Redaction BEFORE anything else touches the text
-            content_res = redactor.redact_text(raw.content)
-            summary_res = redactor.redact_text(raw.summary)
-            redacted_struct, struct_count, struct_cats = redactor.redact_structure(
-                raw.structured_data
-            )
-
-            # Deduplicate per-category counts across rendered content vs structured representation
-            merged_cats: dict[str, int] = dict(content_res.counts_by_category)
-            for k, v in struct_cats.items():
-                merged_cats[k] = max(merged_cats.get(k, 0), v)
-            if not merged_cats:
-                merged_cats = dict(summary_res.counts_by_category)
-            total_redactions = sum(merged_cats.values())
+            # The same secret can occur in the text, the structured data and the summary. It is counted once,
+            # except that a shortened copy counts separately.
+            masked: set[tuple[str, str]] = set()
+            content_res = redactor.redact_text(raw.content, masked)
+            summary_res = redactor.redact_text(raw.summary, masked)
+            redacted_struct, _, _ = redactor.redact_structure(raw.structured_data, masked)
+            merged_cats = dict(sorted(Counter(category for category, _ in masked).items()))
+            total_redactions = len(masked)
 
             if total_redactions > 0:
                 evidence_store.record_security_event(

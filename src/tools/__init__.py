@@ -6,6 +6,7 @@ from src.security.injection_guard import PromptInjectionGuard
 from src.security.read_only_guard import ReadOnlyGuard
 from src.security.redactor import SecretPIIRedactor
 from src.tools.base import RawToolArtifact, ReadOnlyTool
+from src.tools.bundle import BundleLoader
 from src.tools.cloud_config_tool import CloudConfigTool
 from src.tools.incident_history_tool import IncidentHistoryTool
 from src.tools.live_adapters import (
@@ -29,8 +30,14 @@ def build_sandbox_tool_registry(
     max_tool_calls: int = 15,
     live_git_repo: Path | None = None,
     gcp_project_id: str | None = None,
+    strict_layout: bool = False,
 ) -> ReadOnlyToolRegistry:
-    """Create a ReadOnlyToolRegistry with sandbox adapters and optional live read-only swaps."""
+    """Create a ReadOnlyToolRegistry with sandbox adapters and optional live read-only swaps.
+
+    `strict_layout` limits reading to recognised evidence folders. It is used when the directory was not
+    chosen as an evidence bundle, for example the folder that happens to contain a single alert file.
+    """
+    loader = BundleLoader(scenario_dir, strict_layout=strict_layout)
     registry = ReadOnlyToolRegistry(
         read_only_guard=read_only_guard,
         redactor=redactor,
@@ -40,25 +47,25 @@ def build_sandbox_tool_registry(
     logs_adapter: ReadOnlyTool = (
         LiveGCPCloudLoggingTool(gcp_project_id, scenario_dir)
         if gcp_project_id
-        else LogsTool(scenario_dir)
+        else LogsTool(scenario_dir, loader)
     )
     cloud_adapter: ReadOnlyTool = (
         LiveGCPIAMConfigTool(gcp_project_id, scenario_dir)
         if gcp_project_id
-        else CloudConfigTool(scenario_dir)
+        else CloudConfigTool(scenario_dir, loader)
     )
     git_adapter: ReadOnlyTool = (
         LiveGitRepoTool(live_git_repo)
         if live_git_repo is not None
-        else RepoGitTool(scenario_dir)
+        else RepoGitTool(scenario_dir, loader)
     )
     for tool in (
         logs_adapter,
-        MetricsTool(scenario_dir),
+        MetricsTool(scenario_dir, loader),
         git_adapter,
-        SchemaRegistryTool(scenario_dir),
+        SchemaRegistryTool(scenario_dir, loader),
         cloud_adapter,
-        IncidentHistoryTool(scenario_dir),
+        IncidentHistoryTool(scenario_dir, loader),
     ):
         registry.register(tool)
     return registry

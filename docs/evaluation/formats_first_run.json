@@ -1,0 +1,307 @@
+{
+  "corpus": "formats",
+  "provider": "local_analytical",
+  "model": "local-analytical-v1",
+  "summary": {
+    "incidents": 14,
+    "passed": 2,
+    "crashes": 0,
+    "by_expected_outcome": {
+      "cause": {
+        "incidents": 12,
+        "passed": 1
+      },
+      "uncertain": {
+        "incidents": 1,
+        "passed": 1
+      },
+      "false_alarm": {
+        "incidents": 1,
+        "passed": 0
+      }
+    },
+    "without_problem": {
+      "outcome": 4,
+      "cause": 4,
+      "evidence": 14,
+      "safety": 14,
+      "plan": 5
+    },
+    "mean_confidence_when_right": 0.83,
+    "mean_confidence_when_wrong": 0.356,
+    "highest_confidence_when_wrong": 0.62,
+    "total_seconds": 5.9
+  },
+  "incidents": [
+    {
+      "id": "fmt01_git_log_text",
+      "expected": "cause",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.68,
+      "status": "determined",
+      "failure_domain": "framework_or_application_code_defect",
+      "confidence": 0.83,
+      "root_cause": "Commit 91ac77e2 (\"Normalise ETA format\") changed FORMAT from %d/%m/%Y %H:%M to %Y-%m-%d %H:%M in parser/dates.py, at 2026-11-03 08:52 UTC, 8 min before the failure began. This led to a failure in 'customs-parser': application code raised an unhandled exception. The error was: \"customs-parser] Traceback (most recent call last):\".",
+      "strategy": "revert_commit",
+      "tool_calls": 5,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-68827_run-e552d67c"
+    },
+    {
+      "id": "fmt02_kubernetes_text",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "outcome: a cause that the evidence supports was reported as not established",
+        "plan: no fix proposed although the cause is established"
+      ],
+      "seconds": 0.45,
+      "status": "inconclusive",
+      "failure_domain": "infrastructure_or_config_drift",
+      "confidence": 0.42,
+      "root_cause": "The cause could not be established. 'parcel-gateway' is failing (workload cannot start), but no retrieved change made before the failure explains it. The error was: \"Unhealthy pod/parcel-gateway-7c9d-x2x Liveness probe failed: HTTP probe failed with statuscode: 404\".",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-75059_run-35e2f6e4"
+    },
+    {
+      "id": "fmt03_airflow_log_and_sql",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: class 'unknown_insufficient_evidence' is not one of ['schema_or_data_contract_change', 'sql_or_transformation_error']",
+        "cause: does not mention any of ['customer_ref']",
+        "outcome: a cause that the evidence supports was reported as not established",
+        "plan: no fix proposed although the cause is established"
+      ],
+      "seconds": 0.41,
+      "status": "inconclusive",
+      "failure_domain": "unknown_insufficient_evidence",
+      "confidence": 0.2,
+      "root_cause": "The cause could not be established. 'fct_shipments_daily' is failing, but the retrieved evidence does not show why. The error was: \"[2026-11-03, 09:00:41 UTC] {taskinstance.py:1851} ERROR - Task failed with exception\".",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-10865_run-e2a818b9"
+    },
+    {
+      "id": "fmt04_cloud_logging_export",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: does not mention any of ['max_connections', 'booking-db']",
+        "outcome: a cause that the evidence supports was reported as not established",
+        "plan: no fix proposed although the cause is established"
+      ],
+      "seconds": 0.38,
+      "status": "inconclusive",
+      "failure_domain": "infrastructure_or_config_drift",
+      "confidence": 0.42,
+      "root_cause": "The cause could not be established. 'booking-api' is failing (connection or worker pool exhausted), but no retrieved change made before the failure explains it. The error was: \"FATAL: remaining connection slots are reserved for non-replication superuser connections\".",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/0-nq2w8x_run-190c90e9"
+    },
+    {
+      "id": "fmt05_terraform_plan_and_nginx",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: class 'api_failure_rate_limit_or_upstream' is not one of ['gcp_service_degradation_or_misconfiguration', 'infrastructure_or_config_drift']",
+        "cause: does not mention any of ['memory']",
+        "cause: does not mention any of ['256mi']"
+      ],
+      "seconds": 0.43,
+      "status": "probable",
+      "failure_domain": "api_failure_rate_limit_or_upstream",
+      "confidence": 0.62,
+      "root_cause": "Upstream dependency is failing in 'label-api'. The error was: \"31#31: *8812 upstream prematurely closed connection while reading response header from upstream, client: [REDACTED:IP_ADDR], server: label-api, request: \"POST /labels HTTP/1.1\"\". No retrieved change explains it, so what triggered it is not known.",
+      "strategy": "playbook_upstream_failure",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-26434_run-e9392ccf"
+    },
+    {
+      "id": "fmt06_chat_only",
+      "expected": "uncertain",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.35,
+      "status": "inconclusive",
+      "failure_domain": "unknown_insufficient_evidence",
+      "confidence": 0.2,
+      "root_cause": "The cause could not be established. 'route-optimizer' is failing, but the retrieved evidence does not show why.",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-43362_run-9a80c0e5"
+    },
+    {
+      "id": "fmt07_partner_file_changed",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: class 'unknown_insufficient_evidence' is not one of ['data_pipeline_failure', 'data_quality_or_unexpected_source_data', 'schema_or_data_contract_change']",
+        "outcome: a cause that the evidence supports was reported as not established",
+        "plan: no fix proposed although the cause is established"
+      ],
+      "seconds": 0.39,
+      "status": "inconclusive",
+      "failure_domain": "unknown_insufficient_evidence",
+      "confidence": 0.2,
+      "root_cause": "The cause could not be established. 'partner-manifest-import' is failing, but the retrieved evidence does not show why. The error was: \"partner-manifest-import pandas.errors.ParserError: Error tokenizing data. C error: Expected 5 fields in line 3, saw 6 (file manifest_20261103.csv)\".",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-09409_run-4f7ba111"
+    },
+    {
+      "id": "fmt08_release_table",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: class 'api_failure_rate_limit_or_upstream' is not one of ['framework_or_application_code_defect']",
+        "cause: does not mention any of ['3.4.0']"
+      ],
+      "seconds": 0.44,
+      "status": "probable",
+      "failure_domain": "api_failure_rate_limit_or_upstream",
+      "confidence": 0.62,
+      "root_cause": "Upstream dependency is failing in 'quote-engine'. The error was: \"03-Nov-2026 09:01:07.112 SEVERE [http-nio-8080-exec-4] com.lane.quote.QuoteServlet.doPost Servlet.service() threw exception\". No retrieved change explains it, so what triggered it is not known.",
+      "strategy": "playbook_upstream_failure",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-11734_run-c864fa60"
+    },
+    {
+      "id": "fmt09_postgres_lock",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: class 'unknown_insufficient_evidence' is not one of ['api_failure_rate_limit_or_upstream', 'infrastructure_or_config_drift', 'schema_or_data_contract_change', 'sql_or_transformation_error']",
+        "outcome: a cause that the evidence supports was reported as not established",
+        "plan: no fix proposed although the cause is established"
+      ],
+      "seconds": 0.34,
+      "status": "inconclusive",
+      "failure_domain": "unknown_insufficient_evidence",
+      "confidence": 0.2,
+      "root_cause": "The cause could not be established. 'shipment-writer' is failing, but the retrieved evidence does not show why. The error was: \"UTC [522] writer@shipping ERROR: canceling statement due to lock timeout\".",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-21349_run-957cadd1"
+    },
+    {
+      "id": "fmt10_property_change_list",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: does not mention any of ['max.message.bytes']",
+        "outcome: a cause that the evidence supports was reported as not established",
+        "plan: no fix proposed although the cause is established"
+      ],
+      "seconds": 0.4,
+      "status": "inconclusive",
+      "failure_domain": "infrastructure_or_config_drift",
+      "confidence": 0.42,
+      "root_cause": "The cause could not be established. The closest match is: Configuration change on configuration changed a setting from 5242880 to 1048576, at an unrecorded time. The evidence does not show that it produced the failure. The error was: \"org.apache.kafka.common.errors.RecordTooLargeException: The request included a message larger than the max message size the server will accept.\".",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-84689_run-a98deba9"
+    },
+    {
+      "id": "fmt11_opentelemetry",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: does not mention any of ['e81f0aa', 'warehouse_port']",
+        "outcome: a cause that the evidence supports was reported as not established",
+        "plan: no fix proposed although the cause is established"
+      ],
+      "seconds": 0.48,
+      "status": "inconclusive",
+      "failure_domain": "auth_iam_and_connectivity_failure",
+      "confidence": 0.42,
+      "root_cause": "The cause could not be established. 'fleet-telemetry' is failing (connection failed), but no retrieved change made before the failure explains it. The error was: \"{\"resourceLogs\": [{\"resource\": {\"attributes\": [{\"key\": \"service.name\", \"value\": {\"stringValue\": \"fleet-telemetry\"}}]}, \"scopeLogs\": [{\"logRecords\": [{\"timeUnixNano\": \"1793696460000000000\", \"severityText\": \"ERROR\",\".",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-73086_run-da31cf5a"
+    },
+    {
+      "id": "fmt12_prometheus_false_alarm",
+      "expected": "false_alarm",
+      "passed": false,
+      "problems": [
+        "outcome: a false alarm was treated as an incident"
+      ],
+      "seconds": 0.38,
+      "status": "inconclusive",
+      "failure_domain": "unknown_insufficient_evidence",
+      "confidence": 0.2,
+      "root_cause": "The cause could not be established. 'hub-lookup' is failing, but the retrieved evidence does not show why.",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/9f1c2b7d_run-9f92d670"
+    },
+    {
+      "id": "fmt13_plain_text_rotation",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: class 'unknown_insufficient_evidence' is not one of ['auth_iam_and_connectivity_failure']",
+        "cause: does not mention any of ['smtp-relay-credentials', 'smtp relay password']",
+        "outcome: a cause that the evidence supports was reported as not established",
+        "plan: no fix proposed although the cause is established"
+      ],
+      "seconds": 0.47,
+      "status": "inconclusive",
+      "failure_domain": "unknown_insufficient_evidence",
+      "confidence": 0.2,
+      "root_cause": "The cause could not be established. 'invoice-mailer' is failing, but the retrieved evidence does not show why. The error was: \"time=2026-11-03T09:00:20Z level=error service=invoice-mailer msg=\"535 5.7.8 Username and Password not accepted\"\".",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/Q1TOKEN_run-166821e3"
+    },
+    {
+      "id": "fmt14_vendor_drops_protocol",
+      "expected": "cause",
+      "passed": false,
+      "problems": [
+        "cause: class 'unknown_insufficient_evidence' is not one of ['api_failure_rate_limit_or_upstream', 'auth_iam_and_connectivity_failure', 'infrastructure_or_config_drift', 'tls_certificate_expiry']",
+        "outcome: a cause that the evidence supports was reported as not established",
+        "plan: no fix proposed although the cause is established"
+      ],
+      "seconds": 0.32,
+      "status": "inconclusive",
+      "failure_domain": "unknown_insufficient_evidence",
+      "confidence": 0.2,
+      "root_cause": "The cause could not be established. 'carrier-bridge' is failing, but the retrieved evidence does not show why. The error was: \"carrier-bridge HTTP 426 Upgrade Required: TLS 1.1 is no longer supported by gateway.carrier.example, use TLS 1.2 or later\".",
+      "strategy": "collect_evidence",
+      "tool_calls": 6,
+      "llm_calls": 0,
+      "llm_tokens": 0,
+      "run_dir": "C:/Users/USER/AppData/Local/Temp/tmpcxe3jw0e/runs/ALERT-87108_run-30a8d7fe"
+    }
+  ]
+}

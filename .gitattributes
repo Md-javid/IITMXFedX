@@ -1,0 +1,5 @@
+# The hashes in docs/EVALUATION.md are of these exact bytes, so Git must not convert their line endings.
+docs/evaluation/*.json -text
+src/evaluation/cases_*.py text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf

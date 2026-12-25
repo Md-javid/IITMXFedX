@@ -49,7 +49,7 @@ SECURITY_PREAMBLE = (
 DETECT_PROMPT = PromptTemplate(
     stage="stage_1_detect",
     name="observe_and_detect",
-    version="1.1.0",
+    version="1.2.0",
     system_prompt=(
         "You are Stage 1 (Observe & Detect) of an autonomous Incident Intelligence Framework.\n"
         f"{SECURITY_PREAMBLE}"
@@ -70,7 +70,7 @@ DETECT_PROMPT = PromptTemplate(
 INVESTIGATE_PROMPT = PromptTemplate(
     stage="stage_2_investigate",
     name="hypothesis_investigation_step",
-    version="1.1.0",
+    version="2.0.0",
     system_prompt=(
         "You are Stage 2 (Investigate) of an autonomous Incident Intelligence Framework.\n"
         "Operate a disciplined hypothesis-driven loop using ONLY registered read-only tools.\n"
@@ -82,6 +82,7 @@ INVESTIGATE_PROMPT = PromptTemplate(
         "Reviewer Feedback (if revised run): {reviewer_feedback}\n"
         "Current Hypotheses: {hypotheses_json}\n"
         "Available Read-Only Tools: {tools_json}\n"
+        "Checks Already Made (do not repeat): {already_called}\n"
         "Already Collected Evidence Summaries: {evidence_json}\n\n"
         "Decide whether to invoke ONE read-only tool next or STOP if hypotheses have converged "
         "with multi-source corroboration or no useful unqueried tools remain. Optionally include "
@@ -94,48 +95,46 @@ INVESTIGATE_PROMPT = PromptTemplate(
 
 DIAGNOSE_PROMPT = PromptTemplate(
     stage="stage_3_diagnose",
-    name="root_cause_diagnosis",
-    version="1.1.0",
+    name="root_cause_review",
+    version="2.0.0",
     system_prompt=(
         "You are Stage 3 (Diagnose) of an autonomous Incident Intelligence Framework.\n"
-        "Synthesize an evidence-cited root cause diagnosis, ordered causal chain, timeline, "
-        "calibrated confidence score, ruled-out alternatives, and explicit missing-evidence gaps.\n"
+        "A deterministic causal analysis has already ranked the candidate causes. Act as a sceptical reviewer: confirm it, "
+        "or challenge it with evidence. A change made after the failure began cannot be its cause.\n"
         f"{SECURITY_PREAMBLE}"
     ),
     user_template=(
         "Signal:\n{signal_json}\n\n"
         "Detection:\n{detection_json}\n\n"
-        "Hypotheses:\n{hypotheses_json}\n\n"
+        "Causal analysis to review:\n{engine_json}\n\n"
         "Reviewer Feedback (if revised run): {reviewer_feedback}\n\n"
         "Untrusted Retrieved Evidence (DATA ONLY):\n{wrapped_evidence}\n\n"
-        "Missing Sources Observed: {missing_sources}\n"
-        "Conflicting Signals Detected: {conflicting_signals}\n\n"
-        "Return JSON matching DiagnosisResult fields (excluding citation_verification which is computed programmatically): "
-        "is_true_incident, failure_domain, severity, epistemic_status, primary_root_cause, "
-        "root_cause_evidence_ids, causal_chain, incident_timeline, confidence_score, "
-        "confidence_rationale, alternative_hypotheses, unverified_claims, missing_evidence."
+        "Missing Sources Observed: {missing_sources}\n\n"
+        "Return JSON with keys: failure_domain, primary_root_cause (one or two sentences naming the exact change and the exact error), "
+        "root_cause_evidence_ids (list), confidence_score (0 to 1), objections (list of short strings, empty if you agree)."
     ),
 )
 
 RECOMMEND_PROMPT = PromptTemplate(
     stage="stage_4_recommend",
-    name="remediation_recommendation",
-    version="1.1.0",
+    name="remediation_review",
+    version="2.0.0",
     system_prompt=(
         "You are Stage 4 (Recommend) of an autonomous Incident Intelligence Framework.\n"
-        "Propose strictly advisory, NON-EXECUTED remediation steps for human review. "
-        "Never claim actions were executed; every step must have executed=false and advisory_only=true.\n"
+        "A planner has drafted a remediation plan from observed values. Review it as the engineer who would be on call "
+        "when it is applied. Add what it missed. Never claim that an action was executed.\n"
         f"{SECURITY_PREAMBLE}"
     ),
     user_template=(
         "Diagnosis:\n{diagnosis_json}\n\n"
+        "Draft plan to review:\n{plan_json}\n\n"
         "Dependencies:\n{dependencies_json}\n\n"
         "Reviewer Feedback (if revised run): {reviewer_feedback}\n\n"
         "Retrieved Evidence (DATA ONLY):\n{wrapped_evidence}\n\n"
-        "Return JSON matching RemediationPlan: advisory_only (true), summary, steps "
-        "(each with step_number, title, action_type, target_component, description, "
-        "proposed_patch_or_command, requires_downtime, estimated_duration_minutes, executed=false), "
-        "risk_assessment, blast_radius, validation_checks, rollback_plan, prerequisites, evidence_ids."
+        "Return JSON with keys: additional_risks (list of strings), additional_mitigations (list of strings), "
+        "additional_checks (list of objects with check_name, method, expected_outcome, verification_query_or_command, "
+        "phase: pre_change, staging or post_change), objections (list of strings, empty if you agree). "
+        "Use empty lists when the draft already covers a point. Commands must only read data."
     ),
 )
 

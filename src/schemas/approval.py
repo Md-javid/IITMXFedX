@@ -30,6 +30,9 @@ class HumanDecisionRecord(BaseModel):
     )
     comments: str = ""
     execution_performed: Literal[False] = False
+    reviewer_role: str = ""
+    authentication: str = Field(default="unauthenticated_local", description="How the reviewer's identity was established")
+    package_digest: str = Field(default="", description="Digest of the exact content the reviewer decided on")
 
 
 class SecuritySummary(BaseModel):
@@ -50,12 +53,16 @@ class ApprovalPackage(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    schema_version: str = "2.0"
+    content_digest: str = Field(default="", description="SHA-256 over the immutable package content")
     package_id: str
     run_id: str
     incident_id: str
     revision: int = Field(default=1, ge=1)
     parent_package_id: str | None = None
-    reviewer_feedback_incorporated: str | None = None
+    requested_by: str = Field(default="", description="Who started the investigation, when known")
+    reviewer_feedback_incorporated: str | None = Field(default=None, description="The comment this revision was started with. `revision_note` says what came of it")
+    revision_note: str = Field(default="", description="What changed since the previous revision, and how the reviewer's comment was used")
     source_scenario_dir: str | None = None
     generated_at: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()

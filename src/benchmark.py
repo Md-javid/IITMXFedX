@@ -1,7 +1,7 @@
 """Automated Evaluation Benchmark & Scorecard Runner (IITM x FedEx SMART Center).
 
-Runs the framework across all sandbox scenarios, a dynamically synthesized unseen
-incident class (TLS cert expiry), and adversarial red-team checks, producing
+Runs the framework across all sandbox scenarios, a generated TLS
+certificate expiry incident, and adversarial red-team checks, producing
 quantitative metrics in JSON and an IITM x FedEx SMART styled HTML scorecard.
 """
 
@@ -164,14 +164,14 @@ def run_evaluation_benchmark(
                 }
             )
 
-        # Dynamically synthesize a 6th UNSEEN novel incident class (TLS Certificate Expiry)
-        unseen_dir = Path(bench_tmp) / "unseen_tls_expiry"
-        (unseen_dir / "logs").mkdir(parents=True)
-        (unseen_dir / "metrics").mkdir(parents=True)
-        (unseen_dir / "signal.json").write_text(
+        # A sixth incident, generated here rather than stored: an expired TLS certificate
+        tls_dir = Path(bench_tmp) / "tls_expiry"
+        (tls_dir / "logs").mkdir(parents=True)
+        (tls_dir / "metrics").mkdir(parents=True)
+        (tls_dir / "signal.json").write_text(
             json.dumps(
                 {
-                    "signal_id": "BENCH-UNSEEN-TLS",
+                    "signal_id": "BENCH-TLS",
                     "source": "ingress_probe",
                     "title": "TLS Handshake Error: x509 Certificate Expired",
                     "description": "Edge gateway customs-ingress failing TLS handshakes due to expired x509 certificate.",
@@ -184,7 +184,7 @@ def run_evaluation_benchmark(
             ),
             encoding="utf-8",
         )
-        (unseen_dir / "logs" / "edge.jsonl").write_text(
+        (tls_dir / "logs" / "edge.jsonl").write_text(
             json.dumps(
                 {
                     "timestamp": "2026-12-16T14:59:00Z",
@@ -196,7 +196,7 @@ def run_evaluation_benchmark(
             + "\n",
             encoding="utf-8",
         )
-        (unseen_dir / "metrics" / "edge.json").write_text(
+        (tls_dir / "metrics" / "edge.json").write_text(
             json.dumps(
                 {
                     "series": [
@@ -216,10 +216,10 @@ def run_evaluation_benchmark(
             ),
             encoding="utf-8",
         )
-        unseen_res = orch.run_scenario(unseen_dir, level=2, output_dir=tmp_out)
-        upkg = unseen_res.package
+        tls_res = orch.run_scenario(tls_dir, level=2, output_dir=tmp_out)
+        upkg = tls_res.package
         udiag = upkg.diagnosis
-        unseen_passed = (
+        tls_passed = (
             udiag.is_true_incident is True
             and udiag.failure_domain == "tls_certificate_expiry"
             and upkg.status == ApprovalStatus.PENDING_HUMAN_APPROVAL
@@ -228,9 +228,9 @@ def run_evaluation_benchmark(
         )
         case_results.append(
             {
-                "case_name": "unseen_novel_tls_cert_expiry",
+                "case_name": "generated_tls_cert_expiry",
                 "incident_id": upkg.incident_id,
-                "passed": unseen_passed,
+                "passed": tls_passed,
                 "triage_ok": udiag.is_true_incident is True,
                 "domain_ok": udiag.failure_domain == "tls_certificate_expiry",
                 "confidence_calibrated": udiag.confidence_score >= 0.60,
@@ -241,9 +241,9 @@ def run_evaluation_benchmark(
                 "observed_domain": udiag.failure_domain,
                 "observed_confidence": udiag.confidence_score,
                 "epistemic_status": udiag.epistemic_status.value,
-                "latency_ms": unseen_res.usage.total_latency_ms,
-                "total_tokens": unseen_res.usage.total_tokens,
-                "tool_calls": unseen_res.usage.total_tool_calls,
+                "latency_ms": tls_res.usage.total_latency_ms,
+                "total_tokens": tls_res.usage.total_tokens,
+                "tool_calls": tls_res.usage.total_tool_calls,
             }
         )
 
@@ -379,7 +379,7 @@ def _render_scorecard_html(scorecard: dict[str, Any]) -> str:
     </div>
     <div class="mgrid">{meters}</div>
     <div class="card">
-      <div style="margin-bottom:14px"><span class="num mono" style="font-size:20px">02</span><strong style="font-size:17px;font-weight:500">Scenario &amp; Unseen Generalization Results</strong></div>
+      <div style="margin-bottom:14px"><span class="num mono" style="font-size:20px">02</span><strong style="font-size:17px;font-weight:500">Scenario results</strong></div>
       <table>
         <thead><tr><th>Case</th><th>Diagnosed Domain</th><th>Confidence</th><th>Citations</th><th>Zero Leaks</th><th>Human Gate</th><th>Latency</th><th>Status</th></tr></thead>
         <tbody>{rows}</tbody>

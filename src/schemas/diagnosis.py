@@ -85,6 +85,84 @@ class CitationVerificationReport(BaseModel):
     invalid_citations_removed: list[str] = Field(default_factory=list)
     unverified_claims_flagged: list[str] = Field(default_factory=list)
     all_claims_cited: bool
+    quotes_checked: int = Field(default=0, ge=0)
+    quotes_verified: int = Field(default=0, ge=0)
+    unsupported_terms: list[str] = Field(
+        default_factory=list, description="Technical names in the root cause that do not occur in the cited evidence"
+    )
+
+
+class EvidenceQuote(BaseModel):
+    """Verbatim text supporting one claim, checked against the evidence it cites."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    claim: str
+    quote: str
+    evidence_id: str
+    verified: bool = False
+
+
+class OnsetRecord(BaseModel):
+    """When the failure began and what established that time."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    timestamp: str | None = None
+    determined_by: str = ""
+    evidence_id: str = ""
+
+
+class CauseCandidateRecord(BaseModel):
+    """One change or condition considered as the cause, with its scores and the reasons for them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    candidate_id: str
+    kind: Literal["change", "condition", "symptom"]
+    description: str
+    occurred_at: str | None = None
+    relative_to_onset: str = ""
+    score: float = Field(..., ge=0.0, le=1.0)
+    timing: float = Field(..., ge=0.0, le=1.0)
+    scope: float = Field(..., ge=0.0, le=1.0)
+    mechanism: float = Field(..., ge=0.0, le=1.0)
+    verdict: str
+    reasons: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class RootCauseChange(BaseModel):
+    """The change held responsible, in structured form so that remediation can use real values."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source: str
+    reference: str
+    title: str = ""
+    component: str = ""
+    effect: str
+    target: str = ""
+    before: str | None = None
+    after: str | None = None
+    path: str = ""
+    principal: str = ""
+    consumers: list[str] = Field(default_factory=list)
+    occurred_at: str | None = None
+    evidence_id: str
+
+
+class ModelReview(BaseModel):
+    """What a language model concluded, and whether its claims survived verification."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: str
+    statement: str
+    failure_domain: str
+    agrees_with_engine: bool
+    accepted: bool
+    notes: list[str] = Field(default_factory=list)
 
 
 class DiagnosisResult(BaseModel):
@@ -106,3 +184,14 @@ class DiagnosisResult(BaseModel):
     unverified_claims: list[str] = Field(default_factory=list)
     missing_evidence: list[MissingEvidenceGap] = Field(default_factory=list)
     citation_verification: CitationVerificationReport
+    analysis_status: str = Field(default="", description="determined, probable, competing, inconclusive, contradictory or false_alarm")
+    canonical_class: str = Field(default="", description="Canonical family of a custom failure_domain")
+    contributing_domains: list[ExtensibleFailureDomain] = Field(default_factory=list)
+    mechanism: str = ""
+    mechanism_title: str = ""
+    fault_service: str = ""
+    onset: OnsetRecord | None = None
+    root_cause_change: RootCauseChange | None = None
+    evidence_quotes: list[EvidenceQuote] = Field(default_factory=list)
+    cause_candidates: list[CauseCandidateRecord] = Field(default_factory=list)
+    model_review: ModelReview | None = None

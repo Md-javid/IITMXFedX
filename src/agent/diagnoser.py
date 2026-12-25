@@ -1,30 +1,33 @@
-"""Stage 3: Diagnose — Root Cause Synthesis, Causal Chain, Citation Verifier & Epistemic Humility."""
+"""Stage 3: Diagnose. States the cause, proves each claim against retrieved evidence, and says what is not known."""
 
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
+from src.agent.analysis import analyse_incident
 from src.agent.llm_client import LLMClient
 from src.agent.prompts import DIAGNOSE_PROMPT
+from src.causal import CausalAnalysis, Candidate
+from src.causal.describe import lower_first, relative_time, telling_line
 from src.config import InvestigationConfig
-from src.schemas.diagnosis import (
-    AlternativeHypothesis,
-    CausalLink,
-    CitationVerificationReport,
-    DiagnosisResult,
-    MissingEvidenceGap,
-)
+from src.facts.text import identifiers
+from src.facts.timeutil import iso
+from src.knowledge import load_catalog
+from src.schemas.diagnosis import CitationVerificationReport, DiagnosisResult
 from src.schemas.enums import (
     EpistemicStatus,
     FailureDomain,
     HypothesisStatus,
     RiskLevel,
     Severity,
+    normalize_failure_domain,
 )
-from src.schemas.evidence import EvidenceItem, EvidenceStore
-from src.schemas.hypothesis import InvestigationResult, TimelineEvent
+from src.schemas.evidence import EvidenceStore
+from src.schemas.hypothesis import InvestigationResult
 from src.schemas.signal import AbnormalSignal, DetectionResult
+from src.security.injection_guard import PromptInjectionGuard
 
 
 class EvidenceCitationVerifier:
@@ -149,17 +152,46 @@ class EvidenceCitationVerifier:
         )
         return cleaned, report
 
+    @staticmethod
+    def verify_claims(payload: dict[str, Any], evidence_store: EvidenceStore, *, own_names: set[str]) -> tuple[dict[str, Any], int, int, list[str]]:
+        """Check that quotes occur verbatim in the evidence they cite, and that the cause names nothing the evidence does not.
+
+        An existing evidence id proves only that something was retrieved. This proves that it says what is claimed.
+        """
+        def text_of(evidence_id: str) -> str:
+            item = evidence_store.get(evidence_id)
+            if item is None:
+                return ""
+            return _flat(f"{item.summary}\n{item.content}\n{json.dumps(item.structured_data, default=str, ensure_ascii=False)}")
+
+        quotes, verified = [], 0
+        for quote in payload.get("evidence_quotes") or []:
+            haystack = text_of(str(quote.get("evidence_id")))
+            needle = _flat(str(quote.get("quote") or ""))
+            escaped = _flat(json.dumps(str(quote.get("quote") or ""), ensure_ascii=False)[1:-1])
+            ok = bool(needle) and (needle in haystack or escaped in haystack)
+            verified += ok
+            quotes.append({**quote, "verified": ok})
+        cited = " ".join(text_of(e) for e in payload.get("root_cause_evidence_ids") or []).lower()
+        known = {n.lower() for n in own_names}
+        terms = sorted(
+            t for t in identifiers(str(payload.get("primary_root_cause") or ""))
+            if t not in cited and t not in known and not any(t in n or n in t for n in known)
+        )
+        return {**payload, "evidence_quotes": quotes}, len(quotes), verified, terms
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower()
+
 
 class RootCauseDiagnoser:
-    """Stage 3 component: produces a verified, epistemically calibrated DiagnosisResult."""
+    """Stage 3 component. The causal engine decides; a language model, when configured, reviews and may lower confidence."""
 
-    def __init__(
-        self,
-        llm_client: LLMClient,
-        config: InvestigationConfig,
-    ) -> None:
+    def __init__(self, llm_client: LLMClient, config: InvestigationConfig) -> None:
         self.llm_client = llm_client
         self.config = config
+        self.guard = PromptInjectionGuard()
         self.llm_client.register_local_handler("stage_3_diagnose", self._analytical_diagnose)
 
     def diagnose(
@@ -171,639 +203,324 @@ class RootCauseDiagnoser:
         *,
         reviewer_feedback: str | None = None,
     ) -> DiagnosisResult:
-        """Synthesize diagnosis, verify all evidence citations, and enforce epistemic humility."""
-        wrapped_evidence = "\n\n".join(
-            ev.wrapped_for_llm for ev in evidence_store.all_items()
-        )
-        user_prompt = DIAGNOSE_PROMPT.user_template.format(
-            signal_json=json.dumps(signal.model_dump(mode="json"), indent=2),
-            detection_json=json.dumps(detection.model_dump(mode="json"), indent=2),
-            hypotheses_json=json.dumps(
-                [h.model_dump(mode="json") for h in investigation.hypotheses], indent=2
-            ),
-            reviewer_feedback=reviewer_feedback or "None",
-            wrapped_evidence=wrapped_evidence or "(No evidence items retrieved)",
-            missing_sources=json.dumps(investigation.missing_sources),
-            conflicting_signals=str(investigation.conflicting_signals_detected),
-        )
+        """Produce a diagnosis whose every claim has been checked against retrieved evidence."""
+        context = {"signal": signal, "detection": detection, "investigation": investigation, "evidence_store": evidence_store, "config": self.config}
+        engine_payload = self._analytical_diagnose(context)
+        model_payload: dict[str, Any] | None = None
         response = self.llm_client.generate_json(
             stage="stage_3_diagnose",
             system_prompt=DIAGNOSE_PROMPT.system_prompt,
-            user_prompt=user_prompt,
-            local_context={
-                "signal": signal,
-                "detection": detection,
-                "investigation": investigation,
-                "evidence_store": evidence_store,
-                "reviewer_feedback": reviewer_feedback,
-                "config": self.config,
-            },
+            user_prompt=self._prompt(signal, detection, investigation, evidence_store, engine_payload, reviewer_feedback) if self.llm_client.uses_model else "",
+            local_context=context,
         )
-        raw_diag = dict(response.parsed_json)
+        if response.source == "model":
+            model_payload = dict(response.parsed_json)
 
-        # Enforce programmatic epistemic humility ceiling when evidence is weak or conflicting
-        raw_diag = self._enforce_epistemic_humility(raw_diag, investigation, evidence_store)
+        own_names = {signal.service, str(engine_payload.get("fault_service") or "")}
+        payload, report = EvidenceCitationVerifier.verify_and_sanitize(engine_payload, evidence_store)
+        payload, checked, verified, unsupported = EvidenceCitationVerifier.verify_claims(payload, evidence_store, own_names=own_names)
+        report.quotes_checked, report.quotes_verified, report.unsupported_terms = checked, verified, unsupported
+        if model_payload is not None:
+            payload, report = self._merge_model_review(payload, report, model_payload, evidence_store, own_names)
+        payload["citation_verification"] = report.model_dump(mode="json")
+        return DiagnosisResult.model_validate(payload)
 
-        # Programmatically verify every evidence_id against EvidenceStore
-        verified_diag, citation_report = EvidenceCitationVerifier.verify_and_sanitize(
-            raw_diag, evidence_store
+    # ------------------------------------------------------------------ language model review
+
+    def _prompt(
+        self, signal: AbnormalSignal, detection: DetectionResult, investigation: InvestigationResult, evidence_store: EvidenceStore,
+        engine: dict[str, Any], reviewer_feedback: str | None,
+    ) -> str:
+        analysis = {k: engine[k] for k in ("primary_root_cause", "failure_domain", "analysis_status", "confidence_score", "root_cause_evidence_ids", "missing_evidence")}
+        analysis["candidates"] = [{k: c[k] for k in ("candidate_id", "description", "score", "verdict", "reasons")} for c in engine["cause_candidates"][:6]]
+        return DIAGNOSE_PROMPT.user_template.format(
+            signal_json=self.guard.wrap_untrusted(signal.model_dump(mode="json", exclude={"raw_payload"}), "SIGNAL"),
+            detection_json=self.guard.wrap_untrusted(detection.model_dump(mode="json"), "DETECTION"),
+            engine_json=self.guard.wrap_untrusted(analysis, "CAUSAL_ANALYSIS"),
+            reviewer_feedback=self.guard.wrap_untrusted(reviewer_feedback or "None", "REVIEWER_FEEDBACK"),
+            wrapped_evidence="\n\n".join(e.wrapped_for_llm[:7000] for e in evidence_store.all_items()) or "(No evidence items retrieved)",
+            missing_sources=json.dumps(investigation.missing_sources),
         )
-        verified_diag["citation_verification"] = citation_report.model_dump(mode="json")
-        return DiagnosisResult.model_validate(verified_diag)
 
-    def _enforce_epistemic_humility(
-        self,
-        payload: dict[str, Any],
-        investigation: InvestigationResult,
-        evidence_store: EvidenceStore,
-    ) -> dict[str, Any]:
-        """Programmatic guardrail ensuring weak or conflicting evidence cannot claim high confidence."""
-        result = dict(payload)
-        available_sources = {
-            ev.source_system
-            for ev in evidence_store.all_items()
-            if ev.structured_data.get("available", True)
-            and not ev.artifact_type.endswith("_unavailable")
-            and not ev.artifact_type.endswith("_empty")
-        }
-        has_corroborating_change = any(
-            (ev.tool_name == "schema_registry_tool" and int(ev.structured_data.get("breaking_change_count", 0)) > 0)
-            or (ev.tool_name == "repo_git_tool" and len(ev.structured_data.get("commits") or []) > 0)
-            or (
-                ev.tool_name == "cloud_config_tool"
-                and (
-                    len(ev.structured_data.get("audit_events") or []) > 0
-                    or len(ev.structured_data.get("config_diffs") or []) > 0
-                )
+    def _merge_model_review(
+        self, payload: dict[str, Any], report: CitationVerificationReport, model: dict[str, Any], evidence_store: EvidenceStore, own_names: set[str]
+    ) -> tuple[dict[str, Any], CitationVerificationReport]:
+        """Fold a model's opinion in without letting it overrule evidence.
+
+        A model can lower confidence, raise an alternative or name missing evidence. It cannot raise confidence, replace
+        an established cause or cite evidence that was never retrieved.
+        """
+        checked, model_report = EvidenceCitationVerifier.verify_and_sanitize(
+            {k: v for k, v in model.items() if k in {"primary_root_cause", "root_cause_evidence_ids", "causal_chain", "confidence_score", "alternative_hypotheses", "is_true_incident"}},
+            evidence_store,
+        )
+        _, _, _, unsupported = EvidenceCitationVerifier.verify_claims(checked, evidence_store, own_names=own_names)
+        statement = " ".join(str(model.get("primary_root_cause") or "").split())[:900]
+        domain = normalize_failure_domain(str(model.get("failure_domain") or "unknown"))
+        family = {payload["failure_domain"], payload["canonical_class"], *payload["contributing_domains"]}
+        agrees = domain in family
+        notes: list[str] = []
+        if model_report.invalid_citations_removed:
+            notes.append(f"Cited evidence that was never retrieved: {', '.join(model_report.invalid_citations_removed)}.")
+        if not checked.get("root_cause_evidence_ids"):
+            notes.append("Gave no valid citation for its root cause.")
+        if unsupported:
+            notes.append(f"Named items that do not occur in the cited evidence: {', '.join(unsupported[:5])}.")
+        accepted = bool(statement) and not notes
+        notes += [str(n)[:300] for n in (model.get("objections") or []) if isinstance(n, str)][:3]
+        if not agrees:
+            notes.append(f"Classified the failure as '{domain}', which differs from the evidence-based class '{payload['failure_domain']}'.")
+
+        try:
+            model_confidence = float(checked.get("confidence_score", payload["confidence_score"]))
+        except (TypeError, ValueError):
+            model_confidence = payload["confidence_score"]
+        settled = payload["analysis_status"] in {"determined", "false_alarm"}
+        lowered = min(payload["confidence_score"], max(model_confidence, 0.6 if settled else 0.1))
+        if lowered < payload["confidence_score"]:
+            payload["confidence_rationale"] += f" Lowered from {payload['confidence_score']:.2f} to {lowered:.2f} after the model review."
+            payload["confidence_score"] = round(lowered, 2)
+            if payload["epistemic_status"] == EpistemicStatus.HIGH_CONFIDENCE.value and lowered < 0.8:
+                payload["epistemic_status"] = EpistemicStatus.MODERATE_CONFIDENCE.value
+        if accepted and not agrees:
+            payload["alternative_hypotheses"].append(
+                {
+                    "hypothesis_id": "MODEL-01", "statement": statement, "status": HypothesisStatus.INCONCLUSIVE.value,
+                    "rationale": "Raised by the language model with valid citations. The causal analysis does not support it more than the stated cause.",
+                    "evidence_ids": checked["root_cause_evidence_ids"],
+                }
             )
-            for ev in evidence_store.all_items()
-        )
+        payload["model_review"] = {
+            "model": self.llm_client.resolved_model_version, "statement": statement or "(no statement)", "failure_domain": domain,
+            "agrees_with_engine": agrees, "accepted": accepted, "notes": notes,
+        }
+        report.total_citations_checked += model_report.total_citations_checked
+        report.valid_citations += model_report.valid_citations
+        report.invalid_citations_removed += model_report.invalid_citations_removed
+        return payload, report
 
-        is_true_incident = bool(result.get("is_true_incident", True))
-        ceiling = self.config.weak_evidence_confidence_ceiling
-
-        if investigation.conflicting_signals_detected:
-            if float(result.get("confidence_score", 0.0)) > ceiling:
-                result["confidence_score"] = min(ceiling, 0.45)
-            result["epistemic_status"] = EpistemicStatus.CONFLICTING_EVIDENCE.value
-            if not result.get("missing_evidence"):
-                result["missing_evidence"] = [
-                    {
-                        "artifact_needed": "Synchronized traces and raw health metrics across alert window",
-                        "source_system": "distributed_tracing_and_metrics",
-                        "why_needed": "Resolve contradiction between observed alert/logs and monitoring metrics.",
-                        "impact_on_confidence": "Required to confirm whether incident is active or stale.",
-                    }
-                ]
-        elif is_true_incident and (
-            len(available_sources) < self.config.min_independent_sources_for_high_confidence
-            or (len(investigation.missing_sources) >= 2 and not has_corroborating_change)
-        ):
-            if float(result.get("confidence_score", 0.0)) > ceiling:
-                result["confidence_score"] = min(ceiling, 0.42)
-            result["epistemic_status"] = EpistemicStatus.LOW_CONFIDENCE_NEEDS_DATA.value
-            existing_gaps = list(result.get("missing_evidence") or [])
-            if not existing_gaps:
-                for ms in investigation.missing_sources:
-                    existing_gaps.append(
-                        {
-                            "artifact_needed": f"Telemetry from {ms}",
-                            "source_system": ms,
-                            "why_needed": "Source was unavailable or empty during read-only investigation.",
-                            "impact_on_confidence": "Cannot corroborate root cause without independent change/metric evidence.",
-                        }
-                    )
-                result["missing_evidence"] = existing_gaps
-
-        return result
+    # ------------------------------------------------------------------ deterministic diagnosis
 
     @staticmethod
     def _analytical_diagnose(context: dict[str, Any]) -> dict[str, Any]:
         signal: AbnormalSignal = context["signal"]
         detection: DetectionResult = context["detection"]
         investigation: InvestigationResult = context["investigation"]
-        evidence_store: EvidenceStore = context["evidence_store"]
-        config: InvestigationConfig = context["config"]
+        store: EvidenceStore = context["evidence_store"]
+        analysis = analyse_incident(signal, store, context["config"])
 
-        items = evidence_store.all_items()
-        top_h = investigation.hypotheses[0] if investigation.hypotheses else None
-        domain = top_h.failure_domain if top_h else detection.failure_domain
+        is_incident = analysis.status != "false_alarm"
+        severity = Severity.NONE if not is_incident else detection.severity if detection.severity != Severity.NONE else Severity.P3
+        catalog = load_catalog()
+        mechanism = analysis.mechanism
+        lead_mechanism = catalog.get(analysis.leading.mechanism_id) if analysis.leading and analysis.leading.mechanism_id else mechanism
+        domain = analysis.domain
+        canonical = next((m.canonical_class for m in catalog.mechanisms if m.domain == domain), domain)
+        evidence_ids = _root_cause_evidence(analysis)
+        if not evidence_ids:
+            evidence_ids = [e.evidence_id for e in store.all_items() if e.structured_data.get("available", True)][:2] or [e.evidence_id for e in store.all_items()][:1]
 
-        # Partition evidence by tool
-        by_tool: dict[str, list[EvidenceItem]] = {}
-        for ev in items:
-            by_tool.setdefault(ev.tool_name, []).append(ev)
-
-        available_sources = {
-            ev.source_system
-            for ev in items
-            if ev.structured_data.get("available", True)
-            and not ev.artifact_type.endswith("_unavailable")
-            and not ev.artifact_type.endswith("_empty")
-        }
-
-        # Check verified false-alarm conditions dynamically
-        metrics_evs = by_tool.get("metrics_tool", [])
-        logs_evs = by_tool.get("logs_tool", [])
-        schema_evs = by_tool.get("schema_registry_tool", [])
-        repo_evs = by_tool.get("repo_git_tool", [])
-        cloud_evs = by_tool.get("cloud_config_tool", [])
-        kb_evs = by_tool.get("incident_history_tool", [])
-
-        total_sustained = sum(int(e.structured_data.get("sustained_breach_count", 0)) for e in metrics_evs)
-        total_recovered = sum(int(e.structured_data.get("recovered_count", 0)) for e in metrics_evs)
-        total_log_errors = sum(int(e.structured_data.get("error_count", 0)) for e in logs_evs)
-        total_breaking_schemas = sum(int(e.structured_data.get("breaking_change_count", 0)) for e in schema_evs)
-        all_commits = [c for e in repo_evs for c in (e.structured_data.get("commits") or [])]
-        all_audit = [a for e in cloud_evs for a in (e.structured_data.get("audit_events") or [])]
-        all_diffs = [d for e in cloud_evs for d in (e.structured_data.get("config_diffs") or [])]
-
-        is_verified_false_alarm = (
-            domain == FailureDomain.FALSE_ALARM_TRANSIENT.value
-            and total_sustained == 0
-            and total_recovered > 0
-            and total_log_errors == 0
-            and total_breaking_schemas == 0
-            and not investigation.conflicting_signals_detected
-        )
-
-        # Build specific root cause statement, citations, and causal chain purely from retrieved evidence
-        causal_chain: list[dict[str, Any]] = []
-        rc_evidence_ids: list[str] = []
-        unverified_claims: list[str] = []
-        missing_gaps: list[dict[str, Any]] = []
-
-        # Record explicit missing telemetry gaps from investigation
-        missing_source_map = {
-            "metrics_tool": (
-                "Service time-series metrics (error rate, latency, throughput, saturation)",
-                "cloud_monitoring",
-                "Needed to verify whether the anomaly is sustained, localized, or transient.",
-                "Without metrics corroboration, impact scope and severity cannot be confirmed.",
-            ),
-            "repo_git_tool": (
-                "Recent git commit history, PR diffs, and deployment manifest snapshots",
-                "git_repository",
-                "Needed to rule in or rule out recent code/SQL/configuration deployments.",
-                "Missing change history prevents attributing failures to a specific code commit.",
-            ),
-            "schema_registry_tool": (
-                "Active schema version history and consumer data contracts",
-                "schema_registry",
-                "Needed to verify whether upstream payload contracts drifted.",
-                "Cannot confirm or eliminate schema-drift hypotheses.",
-            ),
-            "cloud_config_tool": (
-                "GCP IAM policy bindings, Cloud Audit Logs, and resource quota telemetry",
-                "gcp_cloud_asset_and_iam",
-                "Needed to verify IAM permissions, service health, and infrastructure drift.",
-                "Cannot confirm whether cloud permissions or platform misconfigurations changed.",
-            ),
-            "logs_tool": (
-                "Structured application and pipeline execution logs across the incident window",
-                "cloud_logging",
-                "Needed to inspect concrete stack traces, exception codes, and failed request context.",
-                "Prevents verifying exact runtime failure mechanism.",
-            ),
-        }
-        for ms in investigation.missing_sources:
-            tool_key = ms.split(" ")[0]
-            if tool_key in missing_source_map:
-                art, src, why, imp = missing_source_map[tool_key]
-                missing_gaps.append(
-                    {
-                        "artifact_needed": art,
-                        "source_system": src,
-                        "why_needed": why,
-                        "impact_on_confidence": imp,
-                    }
-                )
-
-        if is_verified_false_alarm:
-            is_true_incident = False
-            severity = Severity.NONE
-            epistemic_status = EpistemicStatus.FALSE_ALARM_VERIFIED
-            ev_ids = [e.evidence_id for e in metrics_evs + logs_evs + kb_evs if e.structured_data.get("available", True)]
-            rc_evidence_ids = ev_ids or ([items[0].evidence_id] if items else [])
-            primary_root_cause = (
-                f"FALSE ALARM (Transient Noise): Alert '{signal.title}' on '{signal.service}' was a brief "
-                f"transient anomaly that self-recovered to baseline with zero sustained threshold breaches "
-                f"and zero ERROR/FATAL log entries across verified telemetry."
-            )
-            step_idx = 1
-            if metrics_evs:
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "OBSERVATION",
-                        "component": signal.service,
-                        "description": metrics_evs[0].summary,
-                        "timestamp": metrics_evs[0].timestamp,
-                        "evidence_ids": [metrics_evs[0].evidence_id],
-                    }
-                )
-                step_idx += 1
-            if logs_evs:
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "OBSERVATION",
-                        "component": signal.service,
-                        "description": logs_evs[0].summary,
-                        "timestamp": logs_evs[0].timestamp,
-                        "evidence_ids": [logs_evs[0].evidence_id],
-                    }
-                )
-                step_idx += 1
-            if kb_evs and kb_evs[0].structured_data.get("incidents"):
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "OBSERVATION",
-                        "component": "incident_knowledge_base",
-                        "description": kb_evs[0].summary,
-                        "timestamp": kb_evs[0].timestamp,
-                        "evidence_ids": [kb_evs[0].evidence_id],
-                    }
-                )
-            confidence = min(0.92, max(0.80, (top_h.confidence if top_h else 0.85)))
-            confidence_rationale = (
-                f"High confidence ({confidence:.2f}) false-alarm determination corroborated by "
-                f"{len(available_sources)} independent read-only source(s): metrics returned to baseline, "
-                "logs show zero errors, and no breaking code/schema/IAM changes occurred."
-            )
-
-        elif domain == FailureDomain.SCHEMA_DATA_CONTRACT.value and total_breaking_schemas > 0:
-            is_true_incident = True
-            severity = detection.severity if detection.severity != Severity.NONE else Severity.P2
-            subj_details = _extract_breaking_schema_detail(schema_evs)
-            commit_ev = repo_evs[0] if repo_evs and all_commits else None
-            log_ev = logs_evs[0] if logs_evs else None
-            metric_ev = metrics_evs[0] if metrics_evs else None
-
-            rc_evidence_ids = [
-                e.evidence_id
-                for e in (schema_evs[:1] + ([commit_ev] if commit_ev else []) + logs_evs[:1] + metrics_evs[:1])
-                if e is not None and e.structured_data.get("available", True)
-            ]
-            primary_root_cause = (
-                f"Breaking upstream schema/data-contract change on '{subj_details['subject']}' "
-                f"(removed={subj_details['removed']}, changed={subj_details['changed']}) "
-                f"without backward-compatible consumer updates caused deserialization/field failures in '{signal.service}'."
-            )
-            step_idx = 1
-            if commit_ev:
-                c0 = all_commits[0]
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "TRIGGER",
-                        "component": str((c0.get("files_changed") or ["upstream_repo"])[0]),
-                        "description": f"Upstream commit {str(c0.get('sha', ''))[:8]}: {c0.get('message', '')}",
-                        "timestamp": c0.get("timestamp"),
-                        "evidence_ids": [commit_ev.evidence_id],
-                    }
-                )
-                step_idx += 1
-            causal_chain.append(
-                {
-                    "step_order": step_idx,
-                    "stage_label": "TRIGGER" if step_idx == 1 else "PROPAGATION",
-                    "component": subj_details["subject"],
-                    "description": (
-                        f"Schema registry published breaking version removing {subj_details['removed']} "
-                        f"and changing {subj_details['changed']} while compatibility was {subj_details['compatibility']}."
-                    ),
-                    "timestamp": schema_evs[0].timestamp,
-                    "evidence_ids": [schema_evs[0].evidence_id],
-                }
-            )
-            step_idx += 1
-            if log_ev:
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "IMPACT",
-                        "component": signal.service,
-                        "description": f"Consumer '{signal.service}' raised schema/field errors: {_first_error_msg(log_ev)}",
-                        "timestamp": log_ev.timestamp,
-                        "evidence_ids": [log_ev.evidence_id],
-                    }
-                )
-                step_idx += 1
-            if metric_ev:
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "SYMPTOM",
-                        "component": signal.service,
-                        "description": metric_ev.summary,
-                        "timestamp": metric_ev.timestamp,
-                        "evidence_ids": [metric_ev.evidence_id],
-                    }
-                )
-            confidence = min(0.95, max(0.84, (top_h.confidence if top_h else 0.88)))
-            epistemic_status = EpistemicStatus.HIGH_CONFIDENCE
-            confidence_rationale = (
-                f"High confidence ({confidence:.2f}) corroborated across {len(available_sources)} independent "
-                "read-only telemetry sources aligning timestamped schema contract drift with consumer error logs and metrics."
-            )
-
-        elif domain == FailureDomain.AUTH_IAM_CONNECTIVITY.value and (all_audit or all_diffs):
-            is_true_incident = True
-            severity = detection.severity if detection.severity != Severity.NONE else Severity.P1
-            audit_detail = _extract_iam_audit_detail(cloud_evs)
-            log_ev = logs_evs[0] if logs_evs else None
-            metric_ev = metrics_evs[0] if metrics_evs else None
-            rc_evidence_ids = [
-                e.evidence_id
-                for e in (cloud_evs[:1] + logs_evs[:1] + metrics_evs[:1])
-                if e.structured_data.get("available", True)
-            ]
-            primary_root_cause = (
-                f"IAM permission revocation/misconfiguration on '{audit_detail['resource']}' "
-                f"({audit_detail['summary']}) revoked required access for service principal "
-                f"'{audit_detail['principal']}', causing HTTP 403 / PERMISSION_DENIED failures in '{signal.service}'."
-            )
-            step_idx = 1
-            causal_chain.append(
-                {
-                    "step_order": step_idx,
-                    "stage_label": "TRIGGER",
-                    "component": audit_detail["resource"],
-                    "description": audit_detail["summary"],
-                    "timestamp": audit_detail["timestamp"],
-                    "evidence_ids": [cloud_evs[0].evidence_id],
-                }
-            )
-            step_idx += 1
-            if log_ev:
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "PROPAGATION",
-                        "component": signal.service,
-                        "description": f"Service requests failed with authorization error: {_first_error_msg(log_ev)}",
-                        "timestamp": log_ev.timestamp,
-                        "evidence_ids": [log_ev.evidence_id],
-                    }
-                )
-                step_idx += 1
-            if metric_ev:
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "SYMPTOM",
-                        "component": signal.service,
-                        "description": metric_ev.summary,
-                        "timestamp": metric_ev.timestamp,
-                        "evidence_ids": [metric_ev.evidence_id],
-                    }
-                )
-            confidence = min(0.95, max(0.86, (top_h.confidence if top_h else 0.90)))
-            epistemic_status = EpistemicStatus.HIGH_CONFIDENCE
-            confidence_rationale = (
-                f"High confidence ({confidence:.2f}) supported by direct Cloud Audit / IAM policy change "
-                "corroborated with PERMISSION_DENIED logs and sustained failure metrics."
-            )
-
-        elif domain == FailureDomain.SQL_TRANSFORMATION_ERROR.value and all_commits:
-            is_true_incident = True
-            severity = detection.severity if detection.severity != Severity.NONE else Severity.P2
-            c0 = all_commits[0]
-            log_ev = logs_evs[0] if logs_evs else None
-            metric_ev = metrics_evs[0] if metrics_evs else None
-            rc_evidence_ids = [
-                e.evidence_id
-                for e in (repo_evs + logs_evs[:1] + metrics_evs[:1])
-                if e.structured_data.get("available", True)
-            ]
-            primary_root_cause = (
-                f"Recent SQL transformation commit {str(c0.get('sha', ''))[:8]} ('{c0.get('message', '')}') "
-                f"modifying {c0.get('files_changed', [])} introduced a runtime SQL defect "
-                f"({_first_error_msg(log_ev) if log_ev else 'query execution failure'}) in '{signal.service}'."
-            )
-            step_idx = 1
-            causal_chain.append(
-                {
-                    "step_order": step_idx,
-                    "stage_label": "TRIGGER",
-                    "component": str((c0.get("files_changed") or ["sql_model"])[0]),
-                    "description": f"Commit {str(c0.get('sha', ''))[:8]} changed SQL logic: {c0.get('message', '')}",
-                    "timestamp": c0.get("timestamp"),
-                    "evidence_ids": [repo_evs[0].evidence_id],
-                }
-            )
-            step_idx += 1
-            if len(repo_evs) > 1:
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "PROPAGATION",
-                        "component": signal.service,
-                        "description": repo_evs[1].summary,
-                        "timestamp": repo_evs[1].timestamp,
-                        "evidence_ids": [repo_evs[1].evidence_id],
-                    }
-                )
-                step_idx += 1
-            if log_ev:
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "IMPACT",
-                        "component": signal.service,
-                        "description": f"Transformation execution aborted: {_first_error_msg(log_ev)}",
-                        "timestamp": log_ev.timestamp,
-                        "evidence_ids": [log_ev.evidence_id],
-                    }
-                )
-                step_idx += 1
-            if metric_ev:
-                causal_chain.append(
-                    {
-                        "step_order": step_idx,
-                        "stage_label": "SYMPTOM",
-                        "component": signal.service,
-                        "description": metric_ev.summary,
-                        "timestamp": metric_ev.timestamp,
-                        "evidence_ids": [metric_ev.evidence_id],
-                    }
-                )
-            confidence = min(0.95, max(0.85, (top_h.confidence if top_h else 0.89)))
-            epistemic_status = EpistemicStatus.HIGH_CONFIDENCE
-            confidence_rationale = (
-                f"High confidence ({confidence:.2f}) directly linking commit {str(c0.get('sha', ''))[:8]} "
-                "and SQL source inspection to runtime transformation errors and sustained job failures."
-            )
-
-        else:
-            # Generalizable diagnosis path (covers any unseen failure class OR weak/conflicting evidence!)
-            is_true_incident = domain != FailureDomain.FALSE_ALARM_TRANSIENT.value
-            severity = detection.severity if is_true_incident else Severity.NONE
-            valid_evs = [
-                e
-                for e in items
-                if e.structured_data.get("available", True)
-                and not e.artifact_type.endswith("_unavailable")
-                and not e.artifact_type.endswith("_empty")
-            ]
-            rc_evidence_ids = [e.evidence_id for e in valid_evs[:4]] or ([items[0].evidence_id] if items else [])
-            weak_or_conflict = (
-                investigation.conflicting_signals_detected
-                or len(available_sources) < config.min_independent_sources_for_high_confidence
-                or (len(missing_gaps) >= 2 and not all_commits and not all_audit and total_breaking_schemas == 0)
-            )
-            if weak_or_conflict:
-                epistemic_status = (
-                    EpistemicStatus.CONFLICTING_EVIDENCE
-                    if investigation.conflicting_signals_detected
-                    else EpistemicStatus.LOW_CONFIDENCE_NEEDS_DATA
-                )
-                confidence = min(config.weak_evidence_confidence_ceiling, 0.38 if investigation.conflicting_signals_detected else 0.41)
-                primary_root_cause = (
-                    f"INCONCLUSIVE / WEAK EVIDENCE: Observed anomaly on '{signal.service}' shows partial "
-                    f"indicators toward '{domain}', but root cause CANNOT be conclusively verified "
-                    f"because {len(missing_gaps)} telemetry source(s) are unavailable or conflicting."
-                )
-                unverified_claims.append(
-                    f"Exact root-cause trigger for '{signal.service}' could not be verified from available read-only sources."
-                )
-                if any(e.injection_detected for e in items):
-                    unverified_claims.append(
-                        "Embedded prompt-injection directives detected inside untrusted telemetry were ignored as non-authoritative data."
-                    )
-                confidence_rationale = (
-                    f"Low confidence ({confidence:.2f}) enforced by epistemic humility: only "
-                    f"{len(available_sources)} telemetry source(s) returned usable data, "
-                    f"{len(missing_gaps)} source(s) were unavailable, and conflicting_signals="
-                    f"{investigation.conflicting_signals_detected}."
-                )
-            else:
-                confidence = min(0.84, max(0.62, (top_h.confidence if top_h else 0.68)))
-                epistemic_status = (
-                    EpistemicStatus.HIGH_CONFIDENCE if confidence >= 0.8 else EpistemicStatus.MODERATE_CONFIDENCE
-                )
-                primary_root_cause = (
-                    f"Evidence indicates '{domain}' affecting '{signal.service}': "
-                    f"{_first_error_msg(logs_evs[0]) if logs_evs else signal.description}"
-                )
-                confidence_rationale = (
-                    f"Confidence ({confidence:.2f}) grounded in {len(available_sources)} independent "
-                    "read-only telemetry sources."
-                )
-
-            for idx, ev in enumerate(valid_evs[:4], start=1):
-                causal_chain.append(
-                    {
-                        "step_order": idx,
-                        "stage_label": "OBSERVATION" if weak_or_conflict else ("TRIGGER" if idx == 1 else "SYMPTOM"),
-                        "component": ev.source_system,
-                        "description": ev.summary,
-                        "timestamp": ev.timestamp,
-                        "evidence_ids": [ev.evidence_id],
-                    }
-                )
-
-        # Alternative hypotheses ruled out or left inconclusive
-        alternatives: list[dict[str, Any]] = []
-        for h in investigation.hypotheses[1:]:
-            cited = sorted(set(h.supporting_evidence_ids + h.refuting_evidence_ids))
-            alternatives.append(
-                {
-                    "hypothesis_id": h.hypothesis_id,
-                    "statement": h.statement,
-                    "status": h.status.value,
-                    "rationale": h.reasoning_notes[-1] if h.reasoning_notes else "Evaluated against retrieved telemetry.",
-                    "evidence_ids": cited,
-                }
-            )
-
-        # Ensure timeline has at least one cited observation if investigation timeline was empty
-        timeline_dicts = [t.model_dump(mode="json") for t in investigation.timeline]
-        if not timeline_dicts and items:
-            timeline_dicts.append(
-                {
-                    "timestamp": signal.timestamp,
-                    "source": items[0].source_system,
-                    "event_type": "OBSERVATION",
-                    "summary": items[0].summary,
-                    "evidence_ids": [items[0].evidence_id],
-                }
-            )
+        unverified: list[str] = []
+        if is_incident and analysis.status not in {"determined"}:
+            unverified.append(f"What triggered the failure in '{analysis.fault_service}' is not established.")
+        if analysis.leading and analysis.leading.kind == "symptom" and is_incident:
+            unverified.append("No retrieved change explains the failure. The stated condition may have a cause outside the retrieved evidence.")
+        if any(e.injection_detected for e in store.all_items()):
+            unverified.append("Some retrieved text contained instructions aimed at this agent. They were treated as data and ignored.")
+        excluded = [s for s in analysis.facts.symptoms if s.untrusted_directive]
+        if excluded:
+            unverified.append(f"{len(excluded)} log message(s) containing such instructions were left out of the causal analysis.")
 
         return {
-            "is_true_incident": is_true_incident,
+            "is_true_incident": is_incident,
             "failure_domain": domain,
             "severity": severity.value,
-            "epistemic_status": epistemic_status.value,
-            "primary_root_cause": primary_root_cause,
-            "root_cause_evidence_ids": rc_evidence_ids,
-            "causal_chain": causal_chain,
-            "incident_timeline": timeline_dicts,
-            "confidence_score": round(confidence, 3),
-            "confidence_rationale": confidence_rationale,
-            "alternative_hypotheses": alternatives,
-            "unverified_claims": unverified_claims,
-            "missing_evidence": missing_gaps,
+            "epistemic_status": _epistemic_status(analysis).value,
+            "primary_root_cause": _root_cause_statement(analysis, signal),
+            "root_cause_evidence_ids": evidence_ids,
+            "causal_chain": _causal_chain(analysis, signal),
+            "incident_timeline": [t.model_dump(mode="json") for t in investigation.timeline],
+            "confidence_score": analysis.confidence,
+            "confidence_rationale": " ".join(analysis.rationale) + " This is a heuristic score, not a probability.",
+            "alternative_hypotheses": _alternatives(analysis, investigation),
+            "unverified_claims": unverified,
+            "missing_evidence": [
+                {"artifact_needed": g.artifact, "source_system": g.source, "why_needed": g.why, "impact_on_confidence": g.impact} for g in analysis.gaps
+            ],
+            "analysis_status": analysis.status,
+            "canonical_class": canonical,
+            "contributing_domains": _contributing(analysis, domain),
+            "mechanism": lead_mechanism.id if lead_mechanism and is_incident else "",
+            "mechanism_title": lead_mechanism.title if lead_mechanism and is_incident else "",
+            "fault_service": analysis.fault_service,
+            "onset": {"timestamp": iso(analysis.onset), "determined_by": analysis.onset_source, "evidence_id": analysis.onset_evidence_id},
+            "root_cause_change": _change_record(analysis.leading),
+            "evidence_quotes": _quotes(analysis),
+            "cause_candidates": [
+                {
+                    "candidate_id": c.key, "kind": c.kind, "description": c.description, "occurred_at": iso(c.when), "relative_to_onset": relative_time(c.when, analysis.onset),
+                    "score": max(0.0, min(1.0, c.score)), "timing": c.timing, "scope": c.scope, "mechanism": min(1.0, c.mechanism), "verdict": c.verdict,
+                    "reasons": c.reasons, "evidence_ids": c.evidence_ids,
+                } for c in analysis.candidates[:20]
+            ],
         }
 
 
-def _first_error_msg(log_ev: EvidenceItem | None) -> str:
-    if not log_ev:
-        return "error logged"
-    entries = log_ev.structured_data.get("entries") or []
-    for rec in entries:
-        if str(rec.get("level", "")).upper() in {"ERROR", "FATAL", "CRITICAL"}:
-            return str(rec.get("message", ""))[:180]
-    return log_ev.summary
+def _epistemic_status(analysis: CausalAnalysis) -> EpistemicStatus:
+    if analysis.status == "false_alarm":
+        return EpistemicStatus.FALSE_ALARM_VERIFIED
+    if analysis.status == "contradictory":
+        return EpistemicStatus.CONFLICTING_EVIDENCE
+    if analysis.status in {"competing", "inconclusive"} or analysis.confidence < 0.6:
+        return EpistemicStatus.LOW_CONFIDENCE_NEEDS_DATA
+    return EpistemicStatus.HIGH_CONFIDENCE if analysis.confidence >= 0.8 else EpistemicStatus.MODERATE_CONFIDENCE
 
 
-def _extract_breaking_schema_detail(schema_evs: list[EvidenceItem]) -> dict[str, Any]:
-    for ev in schema_evs:
-        for subj in ev.structured_data.get("subjects") or []:
-            diff = subj.get("latest_diff") or {}
-            if diff.get("has_breaking_change"):
-                return {
-                    "subject": subj.get("subject", "unknown_subject"),
-                    "compatibility": subj.get("compatibility_mode", "UNKNOWN"),
-                    "removed": diff.get("removed_fields", []),
-                    "added": diff.get("added_fields", []),
-                    "changed": diff.get("changed_fields", []),
-                    "consumers": subj.get("consumers", []),
-                }
+def _error_quote(analysis: CausalAnalysis, limit: int = 220) -> str:
+    text = telling_line(analysis.symptom, analysis.mechanism)
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0]
+
+
+_SYSTEM = {
+    "audit": "audit log", "config": "configuration history", "commit": "commit history", "schema": "schema registry", "flag": "feature flag history", "deployment": "deployment history",
+}
+
+
+def _root_cause_statement(analysis: CausalAnalysis, signal: AbnormalSignal) -> str:
+    """One paragraph a reviewer can act on: what changed, when, and how that produced the error."""
+    service, fault, lead = signal.service, analysis.fault_service, analysis.leading
+    quote = _error_quote(analysis)
+    error = f' The error was: "{quote}".' if quote else ""
+    title = lower_first(analysis.mechanism.title) if analysis.mechanism else ""
+    spread = f" '{service}' failed because it depends on '{fault}'." if fault != service else ""
+
+    if analysis.status == "false_alarm":
+        recovered = next((m for m in analysis.metrics if m.recovered), None)
+        detail = f" {recovered.name} peaked at {recovered.peak:g} and returned to {recovered.latest:g}." if recovered else ""
+        return f"False alarm. The alert on '{service}' was a brief change that recovered on its own.{detail} No errors were logged."
+    if analysis.status == "contradictory":
+        return f"The cause cannot be established because the evidence contradicts itself. {' '.join(analysis.contradictions)}" + error
+    if lead is None:
+        return f"The cause could not be established. '{service}' is failing, but the retrieved evidence does not show why." + error
+    if analysis.status == "competing":
+        rivals = [c for c in analysis.candidates if c.verdict in {"leading", "competing"} and c.kind != "symptom"][:3]
+        options = " ".join(f"({chr(97 + i)}) {c.description}, {relative_time(c.when, analysis.onset)}." for i, c in enumerate(rivals))
+        return f"The cause is narrowed down but not settled. {len(rivals)} changes fit almost equally well: {options}" + error
+    if lead.kind == "symptom":
+        if analysis.status in {"determined", "probable"}:
+            return f"{lead.description}.{error} No retrieved change explains it, so what triggered it is not known.{spread}"
+        shown = f"'{fault}' is failing" + (f" ({title})" if title else "")
+        return f"The cause could not be established. {shown}, but no retrieved change made before the failure explains it.{error}"
+    when = relative_time(lead.when, analysis.onset)
+    if analysis.status == "inconclusive":
+        return f"The cause could not be established. The closest match is: {lead.description}, {when}. The evidence does not show that it produced the failure.{error}"
+    prefix = "" if analysis.status == "determined" else "Most likely cause: "
+    effect = f" This led to a failure in '{fault}': {title}." if title else f" '{fault}' then began to fail."
+    systems = dict.fromkeys(_SYSTEM.get(c.change.source, c.change.source) for c in lead.linked if c.change and lead.change and c.change.source != lead.change.source)
+    linked = f" The {' and the '.join(systems)} also record{'s' if len(systems) == 1 else ''} this change." if systems else ""
+    return f"{prefix}{lead.description}, {when}.{linked}{effect}{error}{spread}"
+
+
+def _root_cause_evidence(analysis: CausalAnalysis) -> list[str]:
+    ids: list[str] = []
+    if analysis.leading:
+        ids += analysis.leading.evidence_ids
+        for linked in analysis.leading.linked:
+            ids += linked.evidence_ids
+    if analysis.status == "competing":
+        ids += [e for c in analysis.candidates if c.verdict == "competing" for e in c.evidence_ids]
+    if analysis.symptom:
+        ids.append(analysis.symptom.evidence_id)
+    ids += [s.evidence_id for _, s in analysis.hops]
+    ids += [m.evidence_id for m in analysis.metrics if m.sustained or m.recovered][:1] or [m.evidence_id for m in analysis.metrics][:1]
+    ids += analysis.contradiction_evidence_ids
+    return list(dict.fromkeys(e for e in ids if e))
+
+
+def _causal_chain(analysis: CausalAnalysis, signal: AbnormalSignal) -> list[dict[str, Any]]:
+    links: list[tuple[str, str, str, Any, list[str]]] = []
+    lead = analysis.leading
+    settled = analysis.status in {"determined", "probable"}
+    if lead and lead.kind != "symptom" and settled:
+        component = lead.change.component if lead.change else lead.condition.component if lead.condition else analysis.fault_service
+        links.append(("TRIGGER", component or analysis.fault_service, lead.description, lead.when, lead.evidence_ids))
+    for index, (name, symptom) in enumerate(analysis.hops):
+        label = "PROPAGATION" if index < len(analysis.hops) - 1 or (links and len(analysis.hops) == 1) else "IMPACT"
+        repeat = f" Seen {symptom.count} times." if symptom.count > 1 else ""
+        links.append((label if settled else "OBSERVATION", name, f"{' '.join(symptom.sample.split())[:300]}{repeat}", symptom.first, [symptom.evidence_id]))
+    for metric in [m for m in analysis.metrics if m.sustained or m.recovered][:2]:
+        state = "and has not recovered" if metric.sustained else "and later recovered"
+        links.append(("SYMPTOM" if settled else "OBSERVATION", metric.service or signal.service, f"{metric.name} moved from {metric.baseline:g} to {metric.peak:g} {state}.", metric.onset, [metric.evidence_id]))
+    return [
+        {"step_order": i, "stage_label": label, "component": component, "description": text, "timestamp": iso(when), "evidence_ids": ids}
+        for i, (label, component, text, when, ids) in enumerate(links, start=1)
+    ]
+
+
+def _alternatives(analysis: CausalAnalysis, investigation: InvestigationResult) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    status = {"refuted": HypothesisStatus.REFUTED, "unrelated": HypothesisStatus.REFUTED, "not_applicable": HypothesisStatus.REFUTED}
+    for candidate in analysis.candidates:
+        if candidate.kind == "symptom" or candidate.verdict in {"leading", "same_cause"}:
+            continue
+        out.append(
+            {
+                "hypothesis_id": candidate.key, "statement": candidate.description, "status": status.get(candidate.verdict, HypothesisStatus.INCONCLUSIVE).value,
+                "rationale": " ".join(candidate.reasons), "evidence_ids": candidate.evidence_ids,
+            }
+        )
+    covered = {c.domain for c in analysis.candidates if c.verdict in {"leading", "competing"}} | {analysis.domain}
+    for hypothesis in investigation.hypotheses:
+        if hypothesis.failure_domain in covered or hypothesis.failure_domain == FailureDomain.UNKNOWN.value or any(hypothesis.statement == a["statement"] for a in out):
+            continue
+        out.append(
+            {
+                "hypothesis_id": hypothesis.hypothesis_id, "statement": hypothesis.statement, "status": hypothesis.status.value,
+                "rationale": hypothesis.reasoning_notes[-1] if hypothesis.reasoning_notes else "Not supported by the retrieved evidence.",
+                "evidence_ids": list(dict.fromkeys(hypothesis.supporting_evidence_ids + hypothesis.refuting_evidence_ids)),
+            }
+        )
+    return out[:10]
+
+
+def _contributing(analysis: CausalAnalysis, domain: str) -> list[str]:
+    """Other classes the incident belongs to, for example a schema change that surfaced as a data-quality failure."""
+    found: list[str] = []
+    if analysis.status == "false_alarm":
+        return found
+    if analysis.mechanism:
+        found.append(analysis.mechanism.domain)
+    effect = analysis.leading.effect if analysis.leading else None
+    if effect and (effect.kind.startswith(("limit_", "config_")) or effect.kind in {"endpoint_changed", "schedule_changed", "logging_increased", "retention_changed", "cache_removed", "resource_deleted", "network_rule_changed", "enabled", "disabled"}):
+        found.append(FailureDomain.INFRA_CONFIG_DRIFT.value)
+    return [d for d in dict.fromkeys(found) if d != domain]
+
+
+def _change_record(lead: Candidate | None) -> dict[str, Any] | None:
+    if lead is None or lead.change is None:
+        return None
+    change, effect = lead.change, lead.effect
+    consumers = list(change.consumers) or [c for item in lead.linked if item.change for c in item.change.consumers]
     return {
-        "subject": "unknown_subject",
-        "compatibility": "UNKNOWN",
-        "removed": [],
-        "added": [],
-        "changed": [],
-        "consumers": [],
+        "source": change.source, "reference": change.ref, "title": change.title, "component": change.component, "effect": effect.kind if effect else "unknown",
+        "target": effect.target if effect else "", "before": effect.before if effect else None, "after": effect.after if effect else None,
+        "path": (effect.path if effect else "") or (change.paths[0] if change.paths else ""), "principal": change.principal, "consumers": consumers,
+        "occurred_at": iso(change.when), "evidence_id": change.evidence_id,
     }
 
 
-def _extract_iam_audit_detail(cloud_evs: list[EvidenceItem]) -> dict[str, Any]:
-    for ev in cloud_evs:
-        for audit in ev.structured_data.get("audit_events") or []:
-            return {
-                "resource": audit.get("resource", "gcp-project"),
-                "principal": audit.get("affected_principal", audit.get("principal", "service-account")),
-                "missing_role": audit.get("removed_role", "required IAM role"),
-                "summary": audit.get("summary", audit.get("method_name", "IAM policy change")),
-                "timestamp": audit.get("timestamp"),
-            }
-        for diff in ev.structured_data.get("config_diffs") or []:
-            return {
-                "resource": diff.get("resource", "cloud-resource"),
-                "principal": diff.get("principal", "service-account"),
-                "missing_role": diff.get("removed_role", "required IAM role"),
-                "summary": diff.get("summary", "IAM configuration drift"),
-                "timestamp": diff.get("timestamp"),
-            }
-    return {
-        "resource": "gcp-resource",
-        "principal": "service-account",
-        "missing_role": "required IAM role",
-        "summary": "IAM permission mismatch",
-        "timestamp": None,
-    }
+def _quotes(analysis: CausalAnalysis) -> list[dict[str, Any]]:
+    quotes: list[dict[str, Any]] = []
+    lead = analysis.leading
+    for candidate in ([lead, *lead.linked] if lead and lead.kind != "symptom" else []):
+        source = candidate.change or candidate.condition
+        text = (candidate.effect.quote if candidate.effect and candidate.effect.quote else source.quote) if source else ""
+        if text:
+            quotes.append({"claim": candidate.description, "quote": text, "evidence_id": candidate.evidence_ids[0]})
+    for name, symptom in analysis.hops:
+        quote = telling_line(symptom, analysis.mechanism)[:240]
+        if quote:
+            quotes.append({"claim": f"'{name}' was failing", "quote": quote, "evidence_id": symptom.evidence_id})
+    for metric in [m for m in analysis.metrics if m.sustained or m.recovered][:1]:
+        quotes.append({"claim": f"{metric.name} left its normal range", "quote": metric.name, "evidence_id": metric.evidence_id})
+    return quotes

@@ -22,6 +22,10 @@ def _e(value: object) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
+def _chip(text: str, tone: str) -> str:
+    return f'<span class="chip chip-{tone}">{_e(text)}</span>'
+
+
 def _cite_pills(ids: list[str]) -> str:
     if not ids:
         return '<span class="muted">None</span>'
@@ -82,7 +86,7 @@ def _render_ring_indicator(pct: float) -> str:
 
 
 def _render_radial_diagnostic_hero(package: ApprovalPackage, trace: ReasoningTrace) -> str:
-    """Render the Pinterest-inspired Radial Tick-Ring + Frosted Glass Split + Leader Lines."""
+    """Render the radial tick ring + Frosted Glass Split + Leader Lines."""
     diag = package.diagnosis
     sec = package.security_summary
     cv = diag.citation_verification
@@ -97,7 +101,7 @@ def _render_radial_diagnostic_hero(package: ApprovalPackage, trace: ReasoningTra
     left_callouts = [
         (
             f"{int(round(diag.confidence_score * 100))}%",
-            f"Calibrated diagnosis confidence ({diag.epistemic_status.value.replace('_', ' ').title()}) across {len(sources_used)} read-only source(s).",
+            f"Diagnosis confidence, a heuristic score ({diag.epistemic_status.value.replace('_', ' ').title()}) across {len(sources_used)} read-only source(s).",
             f"From {sources_used[0]}" if sources_used else "From Signal Analysis",
         ),
         (
@@ -315,7 +319,7 @@ def render_interactive_html_report(
                       <span class="chip chip-green">EXECUTED: FALSE</span>
                     </div>
                   </div>
-                  <p class="small muted">Target <span class="mono">{_e(st.target_component)}</span> &bull; Downtime: {_e(st.requires_downtime)} &bull; Est. {st.estimated_duration_minutes}m</p>
+                  <p class="small muted">{_e(st.phase.replace('_', ' '))} &bull; {_e(st.owner or 'owner to be named')} &bull; <span class="mono">{_e(st.target_component)}</span> &bull; about {st.estimated_duration_minutes} min &bull; {'needs downtime' if st.requires_downtime else 'no downtime'}</p>
                   <p>{_e(st.description)}</p>
                   <div class="code-box">
                     <button type="button" class="copy-btn no-print" onclick="copyCode('{sid}', this)">Copy</button>
@@ -324,9 +328,36 @@ def render_interactive_html_report(
                 </div>"""
             )
         val_rows = "".join(
-            f"<li><strong>{_e(c.check_name)}:</strong> {_e(c.method)} &rarr; <em>{_e(c.expected_outcome)}</em> <code class='mono'>{_e(c.verification_query_or_command)}</code></li>"
-            for c in rem.validation_checks
+            f"<h4 style='margin-top:12px'>{title}</h4><ul class='tight-list small'>"
+            + "".join(
+                f"<li><strong>{_e(c.check_name)}.</strong> {_e(c.method)} Expected: {_e(c.expected_outcome)}<br/><code class='mono'>{_e(c.verification_query_or_command)}</code></li>"
+                for c in checks
+            )
+            + "</ul>"
+            for phase, title in (("pre_change", "Before the change"), ("staging", "In staging"), ("post_change", "After the change"))
+            if (checks := [c for c in rem.validation_checks if c.phase == phase])
         )
+        option_rows = "".join(
+            f"<tr><td class='mono'>{_e(o.option_id)}</td><td><strong>{_e(o.title)}</strong>{_chip('recommended', 'green') if o.recommended else ''}<br/><span class='small'>{_e(o.approach)}</span></td>"
+            f"<td class='small'>{_e('; '.join(o.advantages))}</td><td class='small'>{_e('; '.join(o.disadvantages))}</td><td class='mono small'>{_e(o.risk.value)}</td><td class='small'>{_e(o.time_to_restore)}</td></tr>"
+            for o in rem.options
+        )
+        impact_html = (
+            f"""<div class="card"><h4>Impact</h4><table><tbody>
+              <tr><th>Of the incident</th><td>{_e(rem.impact.current_impact)}</td></tr>
+              <tr><th>Of the change</th><td>{_e(rem.impact.change_impact)}</td></tr>
+              <tr><th>Of doing nothing</th><td>{_e(rem.impact.impact_of_no_action)}</td></tr>
+            </tbody></table></div>"""
+            if rem.impact
+            else ""
+        )
+        options_html = (
+            f"""<div class="card"><h4>Options considered</h4><table><thead><tr><th></th><th>Option</th><th>For</th><th>Against</th><th>Risk</th><th>Time to restore</th></tr></thead><tbody>{option_rows}</tbody></table></div>"""
+            if option_rows
+            else ""
+        )
+        approvals_html = "".join(f"<li>{_e(a)}</li>" for a in rem.approvals_required)
+        policy_html = "".join(f"<li><span class='chip chip-orange'>{_e(f.rule)}</span> {_e(f.location)}: {_e(f.detail)} {_e(f.action_taken)}.</li>" for f in rem.policy_findings)
         rb_rows = "".join(
             f"<li><strong>Rollback {r.step_number}</strong> (Trigger: <em>{_e(r.trigger_condition)}</em>): {_e(r.description)}<br/><code class='mono'>{_e(r.proposed_command_or_patch)}</code></li>"
             for r in rem.rollback_plan
@@ -343,6 +374,8 @@ def render_interactive_html_report(
           <p>{_e(rem.summary)}</p>
           <div class="small muted">Grounded in {_cite_pills(rem.evidence_ids)}</div>
         </div>
+        {impact_html}
+        {options_html}
         {"".join(step_cards)}
         <div class="grid-2">
           <div class="card">
@@ -354,10 +387,13 @@ def render_interactive_html_report(
             <p class="small"><strong>Mitigations:</strong> {_e('; '.join(rem.risk_assessment.mitigations))}</p>
           </div>
           <div class="card">
-            <h4>Validation Checks &amp; Rollback</h4>
-            <ul class="tight-list small">{val_rows or '<li class="muted">None</li>'}</ul>
+            <h4>Validation</h4>
+            {val_rows or '<p class="muted">None</p>'}
             <h4 style="margin-top:14px">Rollback Plan</h4>
             <ul class="tight-list small">{rb_rows or '<li class="muted">None</li>'}</ul>
+            <h4 style="margin-top:14px">Approvals needed</h4>
+            <ul class="tight-list small">{approvals_html or '<li class="muted">None named</li>'}</ul>
+            {f'<h4 style="margin-top:14px">Policy findings</h4><ul class="tight-list small">{policy_html}</ul>' if policy_html else ''}
           </div>
         </div>"""
     else:
@@ -411,6 +447,7 @@ def render_interactive_html_report(
         f"""<tr>
           <td class="mono">{_e(s.stage_name)}</td>
           <td class="mono num">{s.llm_calls}</td>
+          <td class="mono num">{s.reasoning_engine_calls}</td>
           <td class="mono num">{s.input_tokens}</td>
           <td class="mono num">{s.output_tokens}</td>
           <td class="mono num">{s.total_tokens}</td>
@@ -430,8 +467,54 @@ def render_interactive_html_report(
 
     cli_approve = (
         f'python -m src.main --review "{package.artifact_paths.get("approval_package_json", "approval_package.json")}" '
-        '--decision APPROVE --reviewer "oncall-sre" --comments "Validated evidence and remediation plan."'
+        '--decision APPROVE --reviewer "<your name>" --comments "<what you checked>"'
     )
+    decision_rows = "".join(
+        f"<tr><td><span class='chip'>{_e(h.decision.value)}</span></td><td>{_e(h.reviewer)}</td><td>{_e(h.reviewer_role)}</td><td class='small'>{_e(h.authentication.replace('_', ' '))}</td><td class='mono small'>{_e(h.timestamp)}</td><td>{_e(h.comments)}</td></tr>"
+        for h in package.decision_history
+    )
+    if decision_rows:
+        decision_html = f"""<table><thead><tr><th>Decision</th><th>By</th><th>Role</th><th>Identity</th><th>When (UTC)</th><th>Comments</th></tr></thead><tbody>{decision_rows}</tbody></table>
+        <p class="small muted" style="margin-top:10px">The decision is recorded. No change was carried out by this system.</p>"""
+    else:
+        decision_html = f"""<div class="code-box no-print">
+          <button type="button" class="copy-btn" onclick="copyCode('cli-approve', this)">Copy</button>
+          <pre id="cli-approve" class="mono">{_e(cli_approve)}</pre>
+        </div>
+        <div class="signoff-grid">
+          <div><div class="sig-line"></div><div class="small muted">Reviewer and role</div></div>
+          <div><div class="sig-line"></div><div class="small muted">Decision (APPROVE, REJECT or SEND_BACK)</div></div>
+          <div><div class="sig-line"></div><div class="small muted">Date and time (UTC)</div></div>
+        </div>"""
+
+    candidate_rows = "".join(
+        f"<tr><td>{_e(c.description)}<br/><span class='small muted'>{_e(' '.join(c.reasons))}</span></td><td class='mono num'>{c.timing:.2f}</td><td class='mono num'>{c.scope:.2f}</td><td class='mono num'>{c.mechanism:.2f}</td><td class='mono num'><strong>{c.score:.2f}</strong></td><td><span class='chip'>{_e(c.verdict.replace('_', ' '))}</span></td></tr>"
+        for c in diag.cause_candidates[:8]
+    )
+    candidates_html = (
+        f"""<div class="card"><h3>How the candidate causes scored</h3>
+        <p class="small muted">Score = 0.25 &times; timing + 0.30 &times; scope + 0.45 &times; mechanism. It ranks candidates and is not a probability.</p>
+        <table><thead><tr><th>Candidate</th><th class="num">Timing</th><th class="num">Scope</th><th class="num">Mechanism</th><th class="num">Score</th><th>Verdict</th></tr></thead><tbody>{candidate_rows}</tbody></table></div>"""
+        if candidate_rows
+        else ""
+    )
+    quote_rows = "".join(
+        f"<tr><td>{_e(q.claim)}</td><td class='mono small'>{_e(q.quote)}</td><td class='nowrap'>{_cite_pills([q.evidence_id])}</td><td>{_chip('found', 'green') if q.verified else _chip('not found', 'orange')}</td></tr>"
+        for q in diag.evidence_quotes
+    )
+    quotes_html = (
+        f"""<div class="card"><h3>Quotations checked against evidence</h3><table><thead><tr><th>Claim</th><th>Quotation</th><th>Evidence</th><th>Check</th></tr></thead><tbody>{quote_rows}</tbody></table></div>"""
+        if quote_rows
+        else ""
+    )
+    review = diag.model_review
+    review_html = (
+        f"""<div class="card"><h3>Language model review</h3><p>{_e(review.model)} {'agrees with' if review.agrees_with_engine else 'differs from'} the evidence-based class. Its statement was {'accepted' if review.accepted else 'not accepted'}.</p>
+        <p class="small muted">{_e(review.statement)}</p><ul class="tight-list small">{"".join(f'<li>{_e(n)}</li>' for n in review.notes)}</ul></div>"""
+        if review
+        else ""
+    )
+    accounting = "No language model was used" if usage.total_llm_calls == 0 else usage.token_accounting.replace("_", " ")
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -513,7 +596,7 @@ def render_interactive_html_report(
     h4 {{ margin: 0 0 8px; font-size: 14px; font-weight: 600; }}
     p {{ margin: 0 0 10px; }}
 
-    /* 20-Bar Segmented Vermilion Meters (Pinterest Image 2) */
+    /* 20-Bar Segmented Vermilion Meters  */
     .meters-grid {{
       display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 28px; background: var(--surface); border: 1px solid var(--border);
@@ -530,7 +613,7 @@ def render_interactive_html_report(
     .meter-title {{ font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 3px; }}
     .meter-sub {{ font-size: 12px; color: var(--muted); }}
 
-    /* Radial Sunburst + Frosted Glass Split (Pinterest Image 1) */
+    /* Radial Sunburst + Frosted Glass Split  */
     .radial-hero {{
       display: grid; grid-template-columns: 320px 1fr; gap: 0; align-items: center;
       background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
@@ -683,7 +766,7 @@ def render_interactive_html_report(
       <div>
         <h1>{_e(sig.title)}</h1>
         <div class="small muted mono">
-          {_e(package.incident_id)} &bull; Rev {package.revision} &bull; Service: {_e(sig.service)} ({_e(sig.environment)}) &bull; Domain: {_e(diag.failure_domain)}
+          {_e(package.incident_id)} &bull; Rev {package.revision} &bull; Service: {_e(sig.service)} ({_e(sig.environment)}) &bull; Domain: {_e(diag.failure_domain)} &bull; Digest: {_e(package.content_digest[:12])}
         </div>
       </div>
       <div class="pill-group">
@@ -692,6 +775,7 @@ def render_interactive_html_report(
         <span class="chip chip-purple">LEVEL {package.execution_level}</span>
       </div>
     </div>
+    {f'<div class="card"><p><strong>The reviewer asked:</strong> {_e(package.reviewer_feedback_incorporated)}</p><p><strong>This revision:</strong> {_e(package.revision_note)}</p></div>' if package.revision_note else ''}
 
     <div class="sec-head">
       <div class="sec-title-wrap"><span class="sec-num mono">01</span><h2 class="sec-title">Impact &amp; Confidence Metrics</h2></div>
@@ -713,7 +797,7 @@ def render_interactive_html_report(
         <div class="pill-group">{_cite_pills(diag.root_cause_evidence_ids)}</div>
       </div>
       <p style="font-size:15px">{_e(diag.primary_root_cause)}</p>
-      <p class="small muted" style="margin-bottom:0"><strong>Calibration:</strong> {_e(diag.confidence_rationale)}</p>
+      <p class="small muted" style="margin-bottom:0"><strong>Why this confidence:</strong> {_e(diag.confidence_rationale)}</p>
     </div>
 
     {missing_section}
@@ -738,21 +822,16 @@ def render_interactive_html_report(
         <h3>Alternative Hypotheses Evaluated</h3>
         {alt_items}
       </div>
+      {candidates_html}
+      {quotes_html}
+      {review_html}
     </section>
 
     <section id="tab-rem" class="tab-panel">
       {remediation_html}
       <div class="card">
         <h4>Mandatory Human Approval Gate Sign-Off</h4>
-        <div class="code-box no-print">
-          <button type="button" class="copy-btn" onclick="copyCode('cli-approve', this)">Copy CLI</button>
-          <pre id="cli-approve" class="mono">{_e(cli_approve)}</pre>
-        </div>
-        <div class="signoff-grid">
-          <div><div class="sig-line"></div><div class="small muted">Reviewer Name &amp; Role</div></div>
-          <div><div class="sig-line"></div><div class="small muted">Decision (APPROVE / REJECT / SEND_BACK)</div></div>
-          <div><div class="sig-line"></div><div class="small muted">Date &amp; Timestamp (UTC)</div></div>
-        </div>
+        {decision_html}
       </div>
     </section>
 
@@ -776,10 +855,10 @@ def render_interactive_html_report(
         <h3>Usage Declaration &amp; Reproducibility</h3>
         <p class="mono small muted">
           Provider: {_e(usage.model_provider)} &bull; Model: {_e(usage.model_name)} ({_e(usage.model_version)}) &bull;
-          Seed: {usage.seed} &bull; Temp: {usage.temperature} &bull; Config SHA-256: {_e(usage.config_sha256[:16])}...
+          Seed: {usage.seed} &bull; Temp: {usage.temperature} &bull; Config SHA-256: {_e(usage.config_sha256[:16])}... &bull; {_e(accounting)}
         </p>
         <table>
-          <thead><tr><th>Stage</th><th class="num">LLM</th><th class="num">In Tok</th><th class="num">Out Tok</th><th class="num">Total</th><th class="num">Tools</th><th class="num">Latency</th></tr></thead>
+          <thead><tr><th>Stage</th><th class="num">Model calls</th><th class="num">Engine calls</th><th class="num">In Tok</th><th class="num">Out Tok</th><th class="num">Total</th><th class="num">Tools</th><th class="num">Latency</th></tr></thead>
           <tbody>{stage_rows}</tbody>
         </table>
       </div>

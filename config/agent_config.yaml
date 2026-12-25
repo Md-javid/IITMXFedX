@@ -3,7 +3,7 @@
 # =============================================================================
 framework:
   name: "incident-intelligence-agent"
-  version: "1.0.0"
+  version: "2.0.0"
   strict_read_only: true
   mandatory_human_approval_gate: true
   allow_auto_execution: false  # Programmatically locked to false

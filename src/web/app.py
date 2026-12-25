@@ -1,24 +1,26 @@
-"""FastAPI backend for the local Incident Intelligence Review Workbench.
+"""The web application: the review workbench, its `/api` routes, and the versioned `/v1` API.
 
 Strictly adheres to the read-only infrastructure rule:
 - Investigations execute ONLY read-only connectors.
-- Human approval decisions (`APPROVE`, `REJECT`, `SEND_BACK`) update ONLY local
-  approval audit records in `outputs/` with `execution_performed=False`.
+- Human approval decisions (`APPROVE`, `REJECT`, `SEND_BACK`) are only recorded, with
+  `execution_performed=False`.
 - Never modifies external code, configs, pipelines, or cloud infrastructure.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import tempfile
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, AsyncIterator, Literal
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from src.agent.packager import ApprovalGateManager
 from src.benchmark import run_evaluation_benchmark
 from src.config import load_config
 from src.orchestrator import IncidentOrchestrator
@@ -28,7 +30,14 @@ from src.schemas.normalizer import SignalNormalizer
 from src.security.injection_guard import PromptInjectionGuard
 from src.security.read_only_guard import ReadOnlyGuard, ReadOnlyViolationError
 from src.security.redactor import SecretPIIRedactor
-from src.tools import build_sandbox_tool_registry
+from src.service.api import REPORT_CSP, build_router, need
+from src.service.auth import ApiKeys
+from src.service.gate import ApprovalGate, GateError, Identity
+from src.service.http import Protection
+from src.service.jobs import JobQueue, Worker
+from src.service.observability import RequestMetrics, platform_metrics
+from src.service.settings import ServiceSettings
+from src.service.store import StateStore
 
 
 class RunScenarioRequest(BaseModel):
@@ -46,6 +55,7 @@ class HumanDecisionRequest(BaseModel):
     reviewer: str = Field(..., min_length=1)
     comments: str = ""
     rerun_on_send_back: bool = False
+    package_digest: str | None = None
 
 
 class GuardrailProbeRequest(BaseModel):
@@ -66,23 +76,75 @@ def _safe_run_dir(output_dir: Path, run_folder: str) -> Path:
     return target
 
 
+def _works(check: Any) -> bool:
+    try:
+        check()
+        return True
+    except Exception:
+        return False
+
+
+def _requester(request: Request) -> str:
+    who: Identity = request.state.identity
+    return who.name if who.authentication == "api_key" else ""
+
+
 def create_app(
     *,
     config_path: str | Path = "config/agent_config.yaml",
     output_dir: str | Path | None = None,
     scenarios_dir: str | Path = "sandbox_scenarios",
+    settings: ServiceSettings | None = None,
 ) -> FastAPI:
+    settings = settings or ServiceSettings.from_env(scenarios_dir)
     cfg = load_config(config_path)
     out_root = Path(output_dir or cfg.output.directory).resolve()
     out_root.mkdir(parents=True, exist_ok=True)
-    scen_root = Path(scenarios_dir).resolve()
+    scen_root = settings.bundle_root.resolve()
+    store = StateStore.beside(out_root)
+    keys, metrics = ApiKeys(store), RequestMetrics()
+    queue = JobQueue(store, settings, SecretPIIRedactor(cfg.security.redaction))
+    workers = [Worker(cfg, out_root, queue) for _ in range(settings.workers)]
     static_index = Path(__file__).resolve().parent / "static" / "index.html"
 
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        for worker in workers:
+            worker.start()
+        yield
+        for worker in workers:
+            worker.stop()
+
     app = FastAPI(
-        title="Incident Intelligence Review Workbench",
-        description="Read-Only Autonomous Incident Intelligence & Human Approval Gate UI",
+        title="Incident Intelligence Platform",
+        description="Read-only incident investigation with a mandatory human approval gate. No route changes an investigated system.",
         version=cfg.framework.version,
+        lifespan=lifespan,
     )
+    app.state.store, app.state.queue, app.state.keys, app.state.workers = store, queue, keys, workers
+    app.add_middleware(Protection, settings=settings, keys=keys, metrics=metrics)
+    app.include_router(build_router(store, queue, out_root))
+    viewer, operator, approver = Depends(need("viewer")), Depends(need("operator")), Depends(need("approver"))
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+        """Say what is wrong without repeating the submitted values, which may hold secrets."""
+        return JSONResponse({"detail": [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]}, status_code=422)
+
+    @app.get("/healthz", tags=["operations"])
+    def healthz() -> dict[str, str]:
+        """The process is running."""
+        return {"status": "ok"}
+
+    @app.get("/readyz", tags=["operations"])
+    def readyz() -> JSONResponse:
+        """The process can do its work: state is readable, output is writable, workers are running."""
+        checks = {"state_store": _works(lambda: store.read("SELECT 1")), "output_directory": os.access(out_root, os.W_OK), "workers": all(w.alive() for w in workers)}
+        return JSONResponse({"status": "ready" if all(checks.values()) else "not ready", "checks": checks}, status_code=200 if all(checks.values()) else 503)
+
+    @app.get("/metrics", dependencies=[viewer], response_class=PlainTextResponse, tags=["operations"])
+    def prometheus_metrics() -> str:
+        return "\n".join([*metrics.render(), *platform_metrics(store)]) + "\n"
 
     @app.get("/", response_class=HTMLResponse)
     def serve_workbench() -> HTMLResponse:
@@ -97,12 +159,13 @@ def create_app(
             "framework": cfg.framework.name,
             "version": cfg.framework.version,
             "read_only_enforced": True,
+            "authentication_required": keys.configured(),
             "auto_execution_allowed": False,
             "llm_provider": cfg.llm.provider,
             "llm_model": cfg.llm.model_name,
         }
 
-    @app.get("/api/scenarios")
+    @app.get("/api/scenarios", dependencies=[viewer])
     def list_scenarios() -> dict[str, Any]:
         items = []
         if scen_root.exists():
@@ -125,7 +188,7 @@ def create_app(
                         continue
         return {"scenarios": items}
 
-    @app.get("/api/runs")
+    @app.get("/api/runs", dependencies=[viewer])
     def list_runs() -> dict[str, Any]:
         runs = []
         for pkg_file in out_root.glob("*/approval_package.json"):
@@ -161,7 +224,7 @@ def create_app(
         runs.sort(key=lambda r: r["generated_at"], reverse=True)
         return {"runs": runs}
 
-    @app.get("/api/runs/{run_folder}")
+    @app.get("/api/runs/{run_folder}", dependencies=[viewer])
     def get_run_detail(run_folder: str) -> dict[str, Any]:
         run_dir = _safe_run_dir(out_root, run_folder)
         pkg = json.loads((run_dir / "approval_package.json").read_text(encoding="utf-8"))
@@ -183,16 +246,16 @@ def create_app(
             "has_html_report": (run_dir / "incident_report.html").exists(),
         }
 
-    @app.get("/api/runs/{run_folder}/report.html", response_class=HTMLResponse)
+    @app.get("/api/runs/{run_folder}/report.html", response_class=HTMLResponse, dependencies=[viewer])
     def get_run_html_report(run_folder: str) -> HTMLResponse:
         run_dir = _safe_run_dir(out_root, run_folder)
         html_path = run_dir / "incident_report.html"
         if not html_path.exists():
             raise HTTPException(status_code=404, detail="Standalone HTML report not found.")
-        return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+        return HTMLResponse(content=html_path.read_text(encoding="utf-8"), headers={"Content-Security-Policy": REPORT_CSP})
 
-    @app.post("/api/investigate/scenario")
-    def investigate_scenario(req: RunScenarioRequest) -> dict[str, Any]:
+    @app.post("/api/investigate/scenario", dependencies=[operator])
+    def investigate_scenario(req: RunScenarioRequest, request: Request) -> dict[str, Any]:
         target = (scen_root / req.scenario_name).resolve()
         try:
             target.relative_to(scen_root)
@@ -202,7 +265,7 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Scenario '{req.scenario_name}' not found.")
 
         orch = IncidentOrchestrator(cfg)
-        res = orch.run_scenario(target, level=req.level, output_dir=out_root)
+        res = orch.run_scenario(target, level=req.level, output_dir=out_root, requested_by=_requester(request))
         run_folder = Path(res.package.artifact_paths["run_dir"]).name
         return {
             "run_folder": run_folder,
@@ -211,27 +274,18 @@ def create_app(
             "auto_executed": res.package.auto_executed,
         }
 
-    @app.post("/api/investigate/custom")
-    def investigate_custom_alert(req: RunCustomSignalRequest) -> dict[str, Any]:
+    @app.post("/api/investigate/custom", dependencies=[operator])
+    def investigate_custom_alert(req: RunCustomSignalRequest, request: Request) -> dict[str, Any]:
         try:
-            signal = SignalNormalizer.normalize(req.raw_alert)
+            SignalNormalizer.normalize(req.raw_alert)
         except Exception as exc:
-            raise HTTPException(status_code=422, detail=f"Invalid alert JSON: {exc}") from exc
+            raise HTTPException(status_code=422, detail=f"The alert could not be read: {type(exc).__name__}.") from exc
 
         orch = IncidentOrchestrator(cfg)
         with tempfile.TemporaryDirectory() as tmp_dir:
-            registry = build_sandbox_tool_registry(
-                Path(tmp_dir),
-                read_only_guard=orch.read_only_guard,
-                redactor=orch.redactor,
-                injection_guard=orch.injection_guard,
-                max_tool_calls=cfg.investigation.max_tool_calls,
-            )
-            res = orch.run_signal(
-                signal,
-                registry=registry,
-                level=req.level,
-                output_dir=out_root,
+            res = orch.run_alert(
+                req.raw_alert, telemetry_dir=tmp_dir, level=req.level, output_dir=out_root, live_git_repo=settings.git_repo, gcp_project_id=settings.gcp_project,
+                record_source=False, requested_by=_requester(request),
             )
         run_folder = Path(res.package.artifact_paths["run_dir"]).name
         return {
@@ -241,26 +295,27 @@ def create_app(
             "auto_executed": res.package.auto_executed,
         }
 
-    @app.post("/api/runs/{run_folder}/decision")
-    def submit_human_decision(
-        run_folder: str, req: HumanDecisionRequest
-    ) -> dict[str, Any]:
+    @app.post("/api/runs/{run_folder}/decision", dependencies=[approver])
+    def submit_human_decision(run_folder: str, req: HumanDecisionRequest, request: Request) -> dict[str, Any]:
         run_dir = _safe_run_dir(out_root, run_folder)
         pkg_path = run_dir / "approval_package.json"
-        updated = ApprovalGateManager.record_human_decision(
-            pkg_path,
-            decision=req.decision,
-            reviewer=req.reviewer.strip(),
-            comments=req.comments.strip(),
-        )
+        who: Identity = request.state.identity
+        if who.authentication != "api_key":  # Without keys, the typed name is recorded and marked as unauthenticated.
+            who = Identity(req.reviewer.strip() or "unnamed", "approver")
+        try:
+            updated = ApprovalGate(store).decide(pkg_path, decision=req.decision, identity=who, comments=req.comments, reviewed_digest=req.package_digest)
+        except GateError as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 
         new_run_folder: str | None = None
         if req.decision == HumanDecisionAction.SEND_BACK and req.rerun_on_send_back:
             orch = IncidentOrchestrator(cfg)
             rerun_res = orch.rerun_after_send_back(
                 pkg_path,
-                reviewer_feedback=req.comments.strip() or "Reviewer requested deeper verification.",
+                reviewer_feedback=updated.human_decision.comments,
                 output_dir=out_root,
+                live_git_repo=settings.git_repo,
+                gcp_project_id=settings.gcp_project,
             )
             new_run_folder = Path(rerun_res.package.artifact_paths["run_dir"]).name
 
@@ -273,7 +328,7 @@ def create_app(
             "revised_run_folder": new_run_folder,
         }
 
-    @app.post("/api/security/test-guardrails")
+    @app.post("/api/security/test-guardrails", dependencies=[viewer])
     def test_guardrails_live(req: GuardrailProbeRequest) -> dict[str, Any]:
         """Interactive Red-Team Proof endpoint letting reviewers test all 3 guardrails live."""
         redactor = SecretPIIRedactor(cfg.security.redaction)
@@ -312,13 +367,13 @@ def create_app(
             "read_only_message": ro_message,
         }
 
-    @app.post("/api/benchmark")
+    @app.post("/api/benchmark", dependencies=[operator])
     def run_benchmark_endpoint() -> dict[str, Any]:
         return run_evaluation_benchmark(
             cfg, scenarios_dir=scen_root, output_dir=out_root
         )
 
-    @app.get("/api/benchmark")
+    @app.get("/api/benchmark", dependencies=[viewer])
     def get_latest_benchmark() -> dict[str, Any]:
         sc_path = out_root / "benchmark_scorecard.json"
         if not sc_path.exists():

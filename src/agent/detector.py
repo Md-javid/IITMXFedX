@@ -6,159 +6,16 @@ import json
 import re
 from typing import Any
 
+from pydantic import ValidationError
+
 from src.agent.llm_client import LLMClient
 from src.agent.prompts import DETECT_PROMPT
+from src.knowledge import load_catalog
 from src.schemas.enums import FailureDomain, RiskLevel, Severity, SignalClassification
 from src.schemas.evidence import EvidenceStore
 from src.schemas.signal import AbnormalSignal, DetectionResult
 from src.security.injection_guard import PromptInjectionGuard
 from src.security.redactor import SecretPIIRedactor
-
-# Domain-agnostic technical keyword profiles covering all 10 canonical failure classes.
-# Used ONLY as generalizable lexical priors by the offline local_analytical adapter.
-DOMAIN_PROFILES: dict[str, tuple[str, ...]] = {
-    FailureDomain.SCHEMA_DATA_CONTRACT.value: (
-        "schema",
-        "column",
-        "field",
-        "contract",
-        "avro",
-        "protobuf",
-        "parquet",
-        "deserialization",
-        "missing field",
-        "keyerror",
-        "type mismatch",
-        "incompatible",
-        "drift",
-    ),
-    FailureDomain.SQL_TRANSFORMATION_ERROR.value: (
-        "sql",
-        "dbt",
-        "bigquery",
-        "query",
-        "division by zero",
-        "divide by zero",
-        "syntax error",
-        "transform",
-        "etl",
-        "join",
-        "cast",
-        "aggregation",
-        "materialization",
-    ),
-    FailureDomain.AUTH_IAM_CONNECTIVITY.value: (
-        "iam",
-        "permission",
-        "permission_denied",
-        "403",
-        "401",
-        "unauthorized",
-        "forbidden",
-        "credentials",
-        "service account",
-        "token",
-        "connection refused",
-        "auth",
-    ),
-    FailureDomain.GCP_SERVICE_DEGRADATION.value: (
-        "gcp",
-        "bigquery",
-        "dataflow",
-        "pubsub",
-        "gcs",
-        "cloud storage",
-        "cloud run",
-        "gke",
-        "quota",
-        "service unavailable",
-        "503",
-        "region",
-    ),
-    FailureDomain.DATA_PIPELINE_FAILURE.value: (
-        "pipeline",
-        "dag",
-        "airflow",
-        "composer",
-        "batch",
-        "job failed",
-        "ingestion",
-        "spark",
-        "beam",
-        "worker",
-        "task failed",
-    ),
-    FailureDomain.INFRA_CONFIG_DRIFT.value: (
-        "terraform",
-        "config",
-        "helm",
-        "kubernetes",
-        "k8s",
-        "env var",
-        "oom",
-        "memory limit",
-        "cpu throttle",
-        "deployment",
-        "rollout",
-        "drift",
-    ),
-    FailureDomain.API_RATE_LIMIT_UPSTREAM.value: (
-        "429",
-        "rate limit",
-        "throttle",
-        "upstream",
-        "502",
-        "504",
-        "gateway timeout",
-        "api error",
-        "webhook",
-        "external api",
-    ),
-    FailureDomain.DATA_QUALITY_SOURCE.value: (
-        "null",
-        "duplicate",
-        "anomaly",
-        "row count",
-        "freshness",
-        "completeness",
-        "corrupt",
-        "malformed",
-        "source data",
-        "unexpected value",
-    ),
-    FailureDomain.APP_FRAMEWORK_DEFECT.value: (
-        "nullpointer",
-        "attributeerror",
-        "typeerror",
-        "traceback",
-        "unhandled exception",
-        "500",
-        "segfault",
-        "crashloop",
-        "regression",
-        "bug",
-    ),
-    FailureDomain.FALSE_ALARM_TRANSIENT.value: (
-        "transient",
-        "recovered",
-        "self-healed",
-        "auto-resolved",
-        "flapping",
-        "spike",
-        "brief",
-        "canary",
-        "synthetic",
-        "noise",
-    ),
-}
-
-# Extensible novel failure detectors (demonstrating zero-confinement beyond the 10 canonical classes)
-NOVEL_DOMAIN_PROFILES: dict[str, tuple[str, ...]] = {
-    "tls_certificate_expiry": ("certificate expired", "x509", "ssl_cert", "tls handshake", "cert expiry"),
-    "dns_resolution_failure": ("nxdomain", "dns resolution", "servfail", "name or service not known", "coredns"),
-    "storage_disk_exhaustion": ("no space left on device", "enospc", "disk full", "pvc full", "inode exhausted"),
-    "message_broker_rebalance": ("consumer group rebalance", "kafka rebalance", "offset commit failed", "partition lag storm"),
-}
 
 DOMAIN_FIRST_CHECKS: dict[str, list[str]] = {
     FailureDomain.SCHEMA_DATA_CONTRACT.value: ["logs_tool", "schema_registry_tool", "repo_git_tool", "metrics_tool"],
@@ -176,20 +33,22 @@ DOMAIN_FIRST_CHECKS: dict[str, list[str]] = {
 
 
 def score_failure_domains(text: str) -> list[tuple[str, float]]:
-    """Compute normalized relevance scores across canonical AND extensible custom failure classes."""
-    lower = text.lower()
-    scores: list[tuple[str, float]] = []
-    for domain, keywords in DOMAIN_PROFILES.items():
-        hits = sum(1 for kw in keywords if kw in lower)
-        if hits > 0:
-            scores.append((domain, float(hits)))
-    for custom_domain, keywords in NOVEL_DOMAIN_PROFILES.items():
-        hits = sum(1 for kw in keywords if kw in lower)
-        if hits > 0:
-            # Give specific novel technical signatures slightly higher specificity weight
-            scores.append((custom_domain, float(hits) * 1.5))
-    scores.sort(key=lambda pair: pair[1], reverse=True)
-    return scores
+    """Rank failure classes by how strongly the text matches known failure mechanisms."""
+    return load_catalog().domain_scores(text)
+
+
+_FAILURE_WORD_RE = re.compile(
+    r"(?i)\b(?:fail(?:ed|ing|s|ure|ures)?|error(?:s|ed)?|exception|crash\w*|down|outage|denied|refused|rejected|expired|unavailable|"
+    r"timed out|timeout|aborted|stuck|unreachable|broken|5\d\d|40[0-9]|429)\b"
+)
+_TRANSIENT_WORD_RE = re.compile(r"(?i)\b(?:transient|flapping|synthetic|canary|brief|momentary|blip|spike)\b")
+
+
+def _as_float(value: Any) -> float | None:
+    try:
+        return None if value is None or isinstance(value, bool) else float(str(value).rstrip("%"))
+    except (TypeError, ValueError):
+        return None
 
 
 class IncidentDetector:
@@ -266,9 +125,14 @@ class IncidentDetector:
             local_context={"signal": clean_signal, "reviewer_feedback": reviewer_feedback},
             expected_schema=DetectionResult,
         )
-        parsed = dict(response.parsed_json)
-        parsed.setdefault("signal_id", clean_signal.signal_id)
-        result = DetectionResult.model_validate(parsed)
+        parsed = {k: v for k, v in dict(response.parsed_json).items() if k in DetectionResult.model_fields}
+        parsed["signal_id"] = clean_signal.signal_id
+        try:
+            result = DetectionResult.model_validate(parsed)
+        except ValidationError as exc:
+            # A model answer that breaks the contract is replaced, never patched into shape.
+            self.llm_client.fallbacks.append({"stage": "stage_1_detect", "provider": self.llm_client.config.provider, "error": f"invalid output: {exc.error_count()} schema error(s)"})
+            result = DetectionResult.model_validate(self._analytical_detect({"signal": clean_signal}))
         return clean_signal, result
 
     @staticmethod
@@ -284,47 +148,22 @@ class IncidentDetector:
                 json.dumps(signal.tags, default=str),
             ]
         )
-        lower = blob.lower()
         domain_scores = score_failure_domains(blob)
 
-        # Evaluate transient / false-alarm indicators dynamically
         metrics = signal.metrics_snapshot or {}
         auto_resolved = bool(
             metrics.get("auto_resolved")
             or metrics.get("recovered")
-            or signal.tags.get("state", "").lower() in {"resolved", "ok", "recovered"}
+            or str(signal.tags.get("state", "")).lower() in {"resolved", "ok", "recovered"}
         )
-        duration_sec = metrics.get("duration_seconds")
-        error_rate = metrics.get("error_rate")
-        current_val = metrics.get("current_value")
-        threshold = metrics.get("threshold")
-        currently_below_threshold = (
-            current_val is not None
-            and threshold is not None
-            and float(current_val) <= float(threshold)
-        )
-        active_failure_markers = any(
-            marker in lower
-            for marker in (
-                "job failed",
-                "task failed",
-                "exception",
-                "permission_denied",
-                "403",
-                "500",
-                "503",
-                "outage",
-                "division by zero",
-                "schema",
-                "crash",
-                "down",
-                "failed",
-                "expired",
-                "nxdomain",
-                "enospc",
-                "rebalance",
-            )
-        )
+        duration_sec = _as_float(metrics.get("duration_seconds"))
+        error_rate = _as_float(metrics.get("error_rate"))
+        current_val = _as_float(metrics.get("current_value"))
+        threshold = _as_float(metrics.get("threshold"))
+        currently_below_threshold = current_val is not None and threshold is not None and current_val <= threshold
+        active_failure_markers = bool(domain_scores) or bool(_FAILURE_WORD_RE.search(f"{signal.title} {signal.description}"))
+        if (auto_resolved or currently_below_threshold) and error_rate == 0.0 and not domain_scores:
+            active_failure_markers = False
 
         transient_score = 0
         indicators: list[str] = []
@@ -336,21 +175,21 @@ class IncidentDetector:
             indicators.append(
                 f"Current metric value ({current_val}) is already at or below threshold ({threshold})."
             )
-        if duration_sec is not None and float(duration_sec) <= 120:
+        if duration_sec is not None and duration_sec <= 120:
             transient_score += 1
             indicators.append(
-                f"Short anomaly duration ({duration_sec}s) suggests possible transient spike."
+                f"Short anomaly duration ({duration_sec:g}s) suggests possible transient spike."
             )
-        if error_rate is not None and float(error_rate) == 0.0:
+        if error_rate == 0.0:
             transient_score += 1
             indicators.append("Observed error_rate is 0.0%.")
-        if any(w in lower for w in ("transient", "flapping", "synthetic", "canary", "brief spike")):
+        if _TRANSIENT_WORD_RE.search(blob):
             transient_score += 1
             indicators.append("Alert metadata contains transient/noise descriptors.")
 
         if active_failure_markers:
             indicators.append("Active failure/error descriptors detected in alert payload.")
-        if error_rate is not None and float(error_rate) > 0:
+        if error_rate:
             indicators.append(f"Non-zero error_rate reported ({error_rate}).")
 
         if transient_score >= 3 and not active_failure_markers:
@@ -372,7 +211,7 @@ class IncidentDetector:
             is_true_incident = True
             primary_domain = FailureDomain.UNKNOWN.value
             secondary_domains = []
-            severity = _infer_severity(signal, lower, default=Severity.P3)
+            severity = _infer_severity(signal, blob.lower(), default=Severity.P3)
             initial_conf = 0.45
             rationale = (
                 "Signal lacks specific technical error signatures; classified as INDETERMINATE "
@@ -392,7 +231,7 @@ class IncidentDetector:
             else:
                 primary_domain = FailureDomain.UNKNOWN.value
                 secondary_domains = []
-            severity = _infer_severity(signal, lower, default=Severity.P2)
+            severity = _infer_severity(signal, blob.lower(), default=Severity.P2)
             initial_conf = min(0.78, 0.55 + 0.06 * (non_false[0][1] if non_false else 0))
             rationale = (
                 f"Signal indicates an active anomaly affecting '{signal.service}' in "
@@ -442,7 +281,7 @@ def _infer_severity(signal: AbnormalSignal, lower_blob: str, default: Severity) 
     if signal.environment.lower() in {"prod", "production"}:
         if any(
             k in lower_blob
-            for k in ("outage", "100%", "data loss", "permission_denied", "all jobs failing", "sla breach", "certificate expired")
+            for k in ("outage", "100%", "data loss", "all jobs failing", "sla breach", "certificate expired")
         ):
             return Severity.P1
         if any(k in lower_blob for k in ("failed", "error", "degraded", "timeout")):

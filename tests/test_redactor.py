@@ -1,5 +1,7 @@
 """Unit tests for Secret & PII Redaction Middleware."""
 
+import pytest
+
 from src.security.redactor import SecretPIIRedactor
 
 
@@ -78,3 +80,36 @@ def test_redact_structure_walks_nested_dicts_and_lists():
     assert cleaned["safe_int"] == 42
     assert count >= 2
     assert "EMAIL" in cats
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "token=abcd1234efgh5678 refused", 'token: "abcd1234efgh5678"', "GET /x?token=abcd1234efgh5678&page=2", "secret=abcd1234", "session_id=9f8e7d6c5b4a3210",
+        '{"token": "abcd1234efgh5678"}', "DB_PASSWORD=abcd1234efgh5678", '{\\"api_key\\": \\"abcd1234efgh5678\\"}', "https://user:abcd1234@host/path",
+    ],
+)
+def test_masks_secrets_under_short_or_nested_names(text):
+    masked = SecretPIIRedactor().redact_text(text).redacted_text
+    assert "abcd1234" not in masked and "9f8e7d6c" not in masked
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Unexpected token: identifier", "token=expired", "total_tokens=1500", "token: ${TOKEN}", "secret: carrier-db-v2", "secret: projects/lane-prod/secrets/carrier-db/versions/3",
+        "commit 77c0de5a", "csrf token mismatch", "sig=SIGTERM",
+    ],
+)
+def test_keeps_diagnostic_text_that_only_mentions_secrets(text):
+    assert SecretPIIRedactor().redact_text(text).redacted_text == text
+
+
+def test_a_repeated_secret_is_masked_everywhere_and_can_be_counted_once():
+    line = "notify a.person@example.com from 203.0.113.44"
+    seen: set[tuple[str, str]] = set()
+    cleaned, occurrences, _ = SecretPIIRedactor().redact_structure({"entries": [line], "groups": [{"sample": line[:27]}]}, seen)
+    assert "example.com" not in str(cleaned) and "203.0.113.44" not in str(cleaned)
+    assert occurrences == 3
+    assert sorted(category for category, _ in seen) == ["EMAIL", "IP_ADDR"]
+    assert "example.com" not in str(seen)

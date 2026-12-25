@@ -14,6 +14,7 @@ from src.agent.packager import ApprovalGateManager
 from src.config import load_config
 from src.orchestrator import IncidentOrchestrator
 from src.schemas.enums import HumanDecisionAction
+from src.service.gate import GateError
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -140,6 +141,12 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    from src.service.cli import COMMANDS, run
+
+    if any(word in COMMANDS for word in argv[:1]) or (argv[:1] in (["--config"], ["--output-dir"]) and any(w in COMMANDS for w in argv[2:5])):
+        return run(argv)
+
     parser = _build_parser()
     args = parser.parse_args(argv)
     console = Console()
@@ -148,6 +155,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.serve:
         import uvicorn
 
+        from src.service.http import is_loopback
+        from src.service.observability import configure_logging
         from src.web.app import create_app
 
         app = create_app(
@@ -159,7 +168,13 @@ def main(argv: list[str] | None = None) -> int:
             f"[bold magenta]IIT Madras x FedEx SMART Center | Incident Review Workbench[/bold magenta]\n"
             f"Serving at [bold green]http://{args.host}:{args.port}[/bold green] (Read-Only Advisor)"
         )
-        uvicorn.run(app, host=args.host, port=args.port)
+        if not app.state.keys.configured():
+            if not is_loopback(args.host):
+                console.print("[red]No API keys are configured, so only a local address can be used. Create one first: python -m src.main keys create --name <you> --role admin[/red]")
+                return 2
+            console.print("[yellow]No API keys are configured. The service answers on this machine only, and reviewer names are not verified.[/yellow]")
+        configure_logging()
+        uvicorn.run(app, host=args.host, port=args.port, access_log=False, server_header=False)
         return 0
 
     # Mode 1b: Automated Evaluation Benchmark Scorecard
@@ -184,12 +199,16 @@ def main(argv: list[str] | None = None) -> int:
         if not args.decision:
             parser.error("--decision is required when using --review.")
         decision_enum = HumanDecisionAction(args.decision)
-        updated = ApprovalGateManager.record_human_decision(
-            args.review,
-            decision=decision_enum,
-            reviewer=args.reviewer,
-            comments=args.comments,
-        )
+        try:
+            updated = ApprovalGateManager.record_human_decision(
+                args.review,
+                decision=decision_enum,
+                reviewer=args.reviewer,
+                comments=args.comments,
+            )
+        except (GateError, FileNotFoundError) as exc:
+            console.print(f"[red]The decision was not recorded.[/red] {exc}")
+            return 1
         console.print(
             f"[bold green]Recorded Human Decision:[/bold green] "
             f"package={updated.package_id} status={updated.status.value} "

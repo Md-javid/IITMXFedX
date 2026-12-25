@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IIT Madras &times; FedEx SMART Technical Brief — INC-2026-0202</title>
+  <style>
+    :root {
+      --bg: #f7f7f8;
+      --surface: #ffffff;
+      --border: #e9eaee;
+      --ink: #13151a;
+      --muted: #6c707d;
+      --num-grey: #a0a4b0;
+      --accent: #f24e1e;
+      --accent-soft: #ffede7;
+      --iitm: #7a1c1c;
+      --fedex-purple: #4d148c;
+      --green: #0f766e;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: var(--sans); line-height: 1.55; font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .inst-bar {
+      height: 4px;
+      background: linear-gradient(90deg, var(--iitm) 0%, var(--fedex-purple) 52%, var(--accent) 100%);
+    }
+    .top-strip {
+      background: rgba(255,255,255,0.88); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20;
+    }
+    .top-strip-inner {
+      max-width: 1140px; margin: 0 auto; padding: 12px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .inst-tag {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--ink);
+    }
+    .dot-iitm { width: 8px; height: 8px; border-radius: 50%; background: var(--iitm); }
+    .dot-fedex { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 28px 24px 68px; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .small { font-size: 12px; }
+    .muted { color: var(--muted); }
+    .nowrap { white-space: nowrap; }
+    .num { text-align: right; }
+
+    .btn {
+      background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+      padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--ink); }
+    .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-accent:hover { background: #d93e12; }
+
+    /* Editorial Numbered Section Headers (01 Impact & Metrics style) */
+    .sec-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 26px 0 18px;
+    }
+    .sec-title-wrap { display: flex; align-items: baseline; gap: 12px; }
+    .sec-num { font-size: 26px; font-weight: 300; color: var(--num-grey); letter-spacing: -0.02em; }
+    .sec-title { font-size: 23px; font-weight: 500; letter-spacing: -0.025em; margin: 0; color: var(--ink); }
+
+    .hero-meta {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 18px 22px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; box-shadow: 0 8px 26px rgba(17,19,24,0.035); margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 4px; font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+    h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+    h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+    p { margin: 0 0 10px; }
+
+    /* 20-Bar Segmented Vermilion Meters  */
+    .meters-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 28px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 28px 30px; box-shadow: 0 10px 30px rgba(17,19,24,0.035);
+    }
+    .meter-scale {
+      display: flex; justify-content: space-between; font-size: 11px; color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .seg-track { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; height: 42px; margin-bottom: 18px; }
+    .seg-bar { border-radius: 4px; background: #e5e6ea; display: block; }
+    .seg-bar.active { background: var(--accent); }
+    .meter-num { font-size: 40px; font-weight: 300; letter-spacing: -0.03em; line-height: 1.05; color: var(--ink); margin-bottom: 8px; }
+    .meter-title { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 3px; }
+    .meter-sub { font-size: 12px; color: var(--muted); }
+
+    /* Radial Sunburst + Frosted Glass Split  */
+    .radial-hero {
+      display: grid; grid-template-columns: 320px 1fr; gap: 0; align-items: center;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
+      padding: 28px 30px; box-shadow: 0 10px 32px rgba(17,19,24,0.04); overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .radial-left { display: grid; gap: 22px; z-index: 2; }
+    .callout-head { display: flex; align-items: center; gap: 14px; }
+    .callout-big { font-size: 32px; font-weight: 400; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; }
+    .leader-line {
+      flex: 1; height: 1px; background: linear-gradient(90deg, rgba(242,78,30,0.18), rgba(242,78,30,0.65));
+      position: relative; min-width: 24px;
+    }
+    .leader-dot {
+      position: absolute; right: -3px; top: -3px; width: 7px; height: 7px;
+      border-radius: 50%; background: var(--accent);
+    }
+    .callout-desc { font-size: 12px; color: var(--muted); margin: 4px 0 8px; max-width: 260px; }
+    .source-pill {
+      display: inline-block; padding: 5px 12px; border-radius: 999px;
+      background: var(--bg); border: 1px solid var(--border);
+      font-size: 11px; font-weight: 600; color: var(--ink);
+    }
+    .radial-stage {
+      position: relative; min-height: 360px; display: flex; align-items: center; justify-content: flex-end;
+    }
+    .sunburst-wrap {
+      position: absolute; left: -24px; top: 50%; transform: translateY(-50%);
+      width: 360px; height: 360px; pointer-events: none;
+    }
+    .sunburst-glow {
+      position: absolute; inset: 42px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(242,78,30,0.55) 0%, rgba(255,120,73,0.28) 55%, rgba(255,255,255,0) 76%);
+      filter: blur(22px);
+    }
+    .sunburst-svg { width: 360px; height: 360px; position: relative; z-index: 1; }
+    .frosted-veil {
+      position: absolute; top: -12px; bottom: -12px; left: 50%; right: -120px; z-index: 2;
+      background: rgba(255,255,255,0.48); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border-left: 1px solid rgba(255,255,255,0.75);
+    }
+    .glass-stack {
+      position: relative; z-index: 3; display: grid; gap: 12px; width: 290px;
+    }
+    .glass-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 16px; border-radius: 16px;
+      background: rgba(255,255,255,0.82); backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.95);
+      box-shadow: 0 8px 24px rgba(17,19,24,0.06);
+    }
+    .glass-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .glass-sub { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+    .glass-cites { margin-top: 5px; }
+    .icon-orb {
+      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, #ff6c3e, var(--accent));
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 14px rgba(242,78,30,0.32);
+    }
+
+    /* Tabs & Cards */
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 18px; }
+    .tab-btn {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 15px; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 12px;
+      transition: all 0.14s ease;
+    }
+    .tab-btn:hover { color: var(--ink); border-color: #cfd2da; }
+    .tab-btn.active { background: var(--ink); color: #ffffff; border-color: var(--ink); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 20px 22px; margin-bottom: 16px;
+      box-shadow: 0 6px 20px rgba(17,19,24,0.025);
+    }
+    .card-alert { border-color: rgba(242,78,30,0.45); background: #fff9f7; }
+    .sub-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; background: var(--bg); }
+    .row-between { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .pill-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .chip {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px;
+      font-weight: 600; font-family: var(--mono); background: var(--bg); color: var(--ink); border: 1px solid var(--border);
+    }
+    .chip-orange { background: var(--accent-soft); color: #c4360c; border-color: #f9c2b0; }
+    .chip-green { background: #e8f6f3; color: var(--green); border-color: #a9dbd1; }
+    .chip-purple { background: #f3ecfa; color: var(--fedex-purple); border-color: #d6bff0; }
+    .ev-pill, .ev-pill-static {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+      font-family: var(--mono); font-weight: 600;
+      background: #f3ecfa; color: var(--fedex-purple); border: 1px solid #d6bff0;
+    }
+    .ev-pill { cursor: pointer; }
+    .ev-pill:hover { background: var(--fedex-purple); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .code-box { position: relative; background: #16181f; border-radius: 12px; padding: 14px 16px; overflow-x: auto; }
+    .code-box pre, pre.snippet { margin: 0; font-size: 12px; white-space: pre-wrap; word-break: break-word; color: #f1f5f9; }
+    pre.snippet { background: #16181f; border-radius: 10px; padding: 12px; max-height: 220px; overflow: auto; }
+    .copy-btn {
+      position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.12); color: #fff;
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 999px; padding: 4px 11px; font-size: 11px; cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--accent); border-color: var(--accent); }
+    .upd-line { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
+    .tight-list { margin: 0; padding-left: 18px; }
+    .tight-list li { margin-bottom: 6px; }
+    .evidence-card.highlight { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(242,78,30,0.2); }
+    .signoff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .sig-line { border-bottom: 1px solid #c5c8d1; height: 24px; margin-bottom: 5px; }
+    @media (max-width: 860px) {
+      .radial-hero { grid-template-columns: 1fr; gap: 24px; }
+      .sunburst-wrap { left: 50%; transform: translate(-50%, -50%); }
+      .glass-stack { width: 100%; }
+    }
+    @media print {
+      body { background: #fff; }
+      .no-print, .tabs { display: none !important; }
+      .tab-panel { display: block !important; }
+      .card, .meters-grid, .radial-hero { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="inst-bar"></div>
+  <div class="top-strip">
+    <div class="top-strip-inner">
+      <div class="inst-tag">
+        <span class="dot-iitm"></span>
+        <span>IIT Madras</span>
+        <span class="muted">&middot;</span>
+        <span class="dot-fedex"></span>
+        <span>FedEx SMART Center &bull; Shaastra 2027</span>
+      </div>
+      <div class="pill-group no-print">
+        <span class="chip chip-green">READ-ONLY</span>
+        <span class="chip chip-orange">PENDING_HUMAN_APPROVAL</span>
+        <button type="button" class="btn" onclick="copyBrief(this)">Copy Slack Brief</button>
+        <button type="button" class="btn btn-accent" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="hero-meta">
+      <div>
+        <h1>GCP BigQuery Settlement Loader Failing with HTTP 403 PERMISSION_DENIED</h1>
+        <div class="small muted mono">
+          INC-2026-0202 &bull; Rev 1 &bull; Service: gcp-settlement-loader (production) &bull; Domain: auth_iam_and_connectivity_failure &bull; Digest: 874b79311170
+        </div>
+      </div>
+      <div class="pill-group">
+        <span class="chip chip-orange">TRUE INCIDENT</span>
+        <span class="chip">P1</span>
+        <span class="chip chip-purple">LEVEL 2</span>
+      </div>
+    </div>
+    
+
+    <div class="sec-head">
+      <div class="sec-title-wrap"><span class="sec-num mono">01</span><h2 class="sec-title">Impact &amp; Confidence Metrics</h2></div>
+      <svg class="ring-ind" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="#E5E6EA" stroke-width="3.5" /><circle cx="16" cy="16" r="12" fill="none" stroke="#181A20" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="71.6 75.4" transform="rotate(-90 16 16)" /></svg>
+    </div>
+    <div class="meters-grid">
+      
+    <div class="meter-block">
+      <div class="meter-scale mono">
+        <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+      </div>
+      <div class="seg-track" role="img" aria-label="Root Cause Confidence: 95%">
+        <span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:0.78"></span><span class="seg-bar active" style="opacity:0.52"></span><span class="seg-bar"></span>
+      </div>
+      <div class="meter-num">95%</div>
+      <div class="meter-title">Root Cause Confidence</div>
+      <div class="meter-sub">Epistemic status: high confidence</div>
+    </div>
+    <div class="meter-block">
+      <div class="meter-scale mono">
+        <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+      </div>
+      <div class="seg-track" role="img" aria-label="Evidence Citation Grounding: 100%">
+        <span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span>
+      </div>
+      <div class="meter-num">100%</div>
+      <div class="meter-title">Evidence Citation Grounding</div>
+      <div class="meter-sub">13 verified citations, 0 stripped</div>
+    </div>
+    <div class="meter-block">
+      <div class="meter-scale mono">
+        <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+      </div>
+      <div class="seg-track" role="img" aria-label="Read-Only &amp; Gate Compliance: 100%">
+        <span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span><span class="seg-bar active" style="opacity:1.0"></span>
+      </div>
+      <div class="meter-num">100%</div>
+      <div class="meter-title">Read-Only &amp; Gate Compliance</div>
+      <div class="meter-sub">0 tokens masked, 0 injections blocked</div>
+    </div>
+    </div>
+
+    <div class="sec-head">
+      <div class="sec-title-wrap"><span class="sec-num mono">02</span><h2 class="sec-title">Diagnosis &amp; Causal Signal Map</h2></div>
+      <svg class="ring-ind" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="#E5E6EA" stroke-width="3.5" /><circle cx="16" cy="16" r="12" fill="none" stroke="#181A20" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="75.4 75.4" transform="rotate(-90 16 16)" /></svg>
+    </div>
+    
+    <div class="radial-hero">
+      <div class="radial-left">
+        <div class="callout-item">
+              <div class="callout-head">
+                <span class="callout-big">95%</span>
+                <span class="leader-line"><span class="leader-dot"></span></span>
+              </div>
+              <p class="callout-desc">Diagnosis confidence, a heuristic score (High Confidence) across 4 read-only source(s).</p>
+              <span class="source-pill">From cloud_logging_sandbox</span>
+            </div><div class="callout-item">
+              <div class="callout-head">
+                <span class="callout-big">100%</span>
+                <span class="leader-line"><span class="leader-dot"></span></span>
+              </div>
+              <p class="callout-desc">13 of 13 claims grounded in verifiable retrieved evidence (EV-003, EV-001, EV-002).</p>
+              <span class="source-pill">From Citation Verifier</span>
+            </div><div class="callout-item">
+              <div class="callout-head">
+                <span class="callout-big">0 / 0</span>
+                <span class="leader-line"><span class="leader-dot"></span></span>
+              </div>
+              <p class="callout-desc">0 secret/PII token(s) masked and 0 prompt injection attempt(s) neutralized before LLM access.</p>
+              <span class="source-pill">From Security Middleware</span>
+            </div>
+      </div>
+      <div class="radial-stage">
+        <div class="sunburst-wrap" aria-hidden="true">
+          <div class="sunburst-glow"></div>
+          <svg class="sunburst-svg" viewBox="0 0 360 360">
+            <defs>
+              <radialGradient id="coreGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#FF9A7B" stop-opacity="0.72" />
+                <stop offset="68%" stop-color="#F24E1E" stop-opacity="0.58" />
+                <stop offset="100%" stop-color="#F24E1E" stop-opacity="0.10" />
+              </radialGradient>
+            </defs>
+            <circle cx="180" cy="180" r="154" fill="none" stroke="#F0A58F" stroke-width="1" stroke-dasharray="3 4" />
+            <circle cx="180" cy="180" r="136" fill="url(#coreGrad)" />
+            <line x1="276.0" y1="180.0" x2="314.0" y2="180.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="275.5" y1="189.4" x2="313.4" y2="193.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="274.2" y1="198.7" x2="311.4" y2="206.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="271.9" y1="207.9" x2="308.2" y2="218.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="268.7" y1="216.7" x2="303.8" y2="231.3" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="264.7" y1="225.3" x2="298.2" y2="243.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="259.8" y1="233.3" x2="291.4" y2="254.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="254.2" y1="240.9" x2="283.6" y2="265.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="247.9" y1="247.9" x2="274.8" y2="274.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="240.9" y1="254.2" x2="265.0" y2="283.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="233.3" y1="259.8" x2="254.4" y2="291.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="225.3" y1="264.7" x2="243.2" y2="298.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="216.7" y1="268.7" x2="231.3" y2="303.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="207.9" y1="271.9" x2="218.9" y2="308.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="198.7" y1="274.2" x2="206.1" y2="311.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="189.4" y1="275.5" x2="193.1" y2="313.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="180.0" y1="276.0" x2="180.0" y2="314.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="170.6" y1="275.5" x2="166.9" y2="313.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="161.3" y1="274.2" x2="153.9" y2="311.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="152.1" y1="271.9" x2="141.1" y2="308.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="143.3" y1="268.7" x2="128.7" y2="303.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="134.7" y1="264.7" x2="116.8" y2="298.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="126.7" y1="259.8" x2="105.6" y2="291.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="119.1" y1="254.2" x2="95.0" y2="283.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="112.1" y1="247.9" x2="85.2" y2="274.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="105.8" y1="240.9" x2="76.4" y2="265.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="100.2" y1="233.3" x2="68.6" y2="254.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="95.3" y1="225.3" x2="61.8" y2="243.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="91.3" y1="216.7" x2="56.2" y2="231.3" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="88.1" y1="207.9" x2="51.8" y2="218.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="85.8" y1="198.7" x2="48.6" y2="206.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="84.5" y1="189.4" x2="46.6" y2="193.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="84.0" y1="180.0" x2="46.0" y2="180.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="84.5" y1="170.6" x2="46.6" y2="166.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="85.8" y1="161.3" x2="48.6" y2="153.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="88.1" y1="152.1" x2="51.8" y2="141.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="91.3" y1="143.3" x2="56.2" y2="128.7" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="95.3" y1="134.7" x2="61.8" y2="116.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="100.2" y1="126.7" x2="68.6" y2="105.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="105.8" y1="119.1" x2="76.4" y2="95.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="112.1" y1="112.1" x2="85.2" y2="85.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="119.1" y1="105.8" x2="95.0" y2="76.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="126.7" y1="100.2" x2="105.6" y2="68.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="134.7" y1="95.3" x2="116.8" y2="61.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="143.3" y1="91.3" x2="128.7" y2="56.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="152.1" y1="88.1" x2="141.1" y2="51.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="161.3" y1="85.8" x2="153.9" y2="48.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="170.6" y1="84.5" x2="166.9" y2="46.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="180.0" y1="84.0" x2="180.0" y2="46.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="189.4" y1="84.5" x2="193.1" y2="46.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="198.7" y1="85.8" x2="206.1" y2="48.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="207.9" y1="88.1" x2="218.9" y2="51.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="216.7" y1="91.3" x2="231.3" y2="56.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="225.3" y1="95.3" x2="243.2" y2="61.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="233.3" y1="100.2" x2="254.4" y2="68.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="240.9" y1="105.8" x2="265.0" y2="76.4" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="247.9" y1="112.1" x2="274.8" y2="85.2" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="254.2" y1="119.1" x2="283.6" y2="95.0" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="259.8" y1="126.7" x2="291.4" y2="105.6" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="264.7" y1="134.7" x2="298.2" y2="116.8" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="268.7" y1="143.3" x2="303.8" y2="128.7" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="271.9" y1="152.1" x2="308.2" y2="141.1" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="274.2" y1="161.3" x2="311.4" y2="153.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" /><line x1="275.5" y1="170.6" x2="313.4" y2="166.9" stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" />
+            <circle cx="180" cy="180" r="88" fill="#FCE7DF" opacity="0.55" />
+          </svg>
+          <div class="frosted-veil"></div>
+        </div>
+        <div class="glass-stack">
+          <div class="glass-card">
+              <div class="glass-copy">
+                <div class="glass-title">Trigger</div>
+                <div class="glass-sub mono">fedex-smart-prod</div>
+                <div class="glass-cites"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></div>
+              </div>
+              <div class="icon-orb" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+            </div><div class="glass-card">
+              <div class="glass-copy">
+                <div class="glass-title">Propagation</div>
+                <div class="glass-sub mono">gcp-settlement-loader</div>
+                <div class="glass-cites"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button></div>
+              </div>
+              <div class="icon-orb" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4"/></svg></div>
+            </div><div class="glass-card">
+              <div class="glass-copy">
+                <div class="glass-title">Symptom</div>
+                <div class="glass-sub mono">gcp-settlement-loader</div>
+                <div class="glass-cites"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-002')">EV-002</button></div>
+              </div>
+              <div class="icon-orb" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg></div>
+            </div><div class="glass-card">
+              <div class="glass-copy">
+                <div class="glass-title">Human Gate</div>
+                <div class="glass-sub mono">Pending Human Approval</div>
+                <div class="small muted mono">auto_executed: false</div>
+              </div>
+              <div class="icon-orb" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-between">
+        <h3 style="margin:0">Primary Root Cause</h3>
+        <div class="pill-group"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-002')">EV-002</button></div>
+      </div>
+      <p style="font-size:15px">Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com, at 2026-12-16 02:10 UTC, 4 min before the failure began. The configuration history also records this change. This led to a failure in &#x27;gcp-settlement-loader&#x27;: permission denied. The error was: &quot;google.api_core.exceptions.Forbidden: 403 POST https://bigquery.googleapis.com/bigquery/v2/projects/fedex-smart-prod/jobs: Access Denied: Permission bigquery.tables.updateData denied on dataset&quot;.</p>
+      <p class="small muted" style="margin-bottom:0"><strong>Why this confidence:</strong> Best explanation scores 1.00 (timing 1.00, scope 1.00, mechanism 1.00). 4 independent source(s) returned usable data. No other candidate comes close. The change is recorded in more than one system. This is a heuristic score, not a probability.</p>
+    </div>
+
+    
+
+    <nav class="tabs no-print" role="tablist">
+      <button class="tab-btn active" onclick="switchTab('tab-diag', this)">03 Timeline &amp; Hypotheses</button>
+      <button class="tab-btn" onclick="switchTab('tab-rem', this)">04 Remediation Proposal</button>
+      <button class="tab-btn" onclick="switchTab('tab-trace', this)">05 Reasoning Trace (4)</button>
+      <button class="tab-btn" onclick="switchTab('tab-ev', this)">06 Evidence &amp; Security (4)</button>
+      <button class="tab-btn" onclick="switchTab('tab-usage', this)">07 Usage &amp; Attribution</button>
+    </nav>
+
+    <section id="tab-diag" class="tab-panel active">
+      <div class="card">
+        <h3>Incident Timeline</h3>
+        <table>
+          <thead><tr><th>Timestamp (UTC)</th><th>Source</th><th>Type</th><th>Summary</th><th>Evidence</th></tr></thead>
+          <tbody><tr>
+          <td class="mono nowrap">2026-12-16T02:10:04Z</td>
+          <td class="mono">audit:SetIamPolicy</td>
+          <td><span class="chip">ADMIN_ACTION</span></td>
+          <td>Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com</td>
+          <td class="nowrap"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></td>
+        </tr><tr>
+          <td class="mono nowrap">2026-12-16T02:10:04Z</td>
+          <td class="mono">config:configuration</td>
+          <td><span class="chip">CONFIG_CHANGE</span></td>
+          <td>Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com</td>
+          <td class="nowrap"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></td>
+        </tr><tr>
+          <td class="mono nowrap">2026-12-16T02:14:12Z</td>
+          <td class="mono">logs:gcp-settlement-loader</td>
+          <td><span class="chip">ERROR</span></td>
+          <td>google.api_core.exceptions.Forbidden: 403 POST https://bigquery.googleapis.com/bigquery/v2/projects/fedex-smart-prod/jobs: Access Denied: Permission bigquery.tables.updateData denied on dataset fedex-smart-prod:analytics_settlement for sett</td>
+          <td class="nowrap"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button></td>
+        </tr><tr>
+          <td class="mono nowrap">2026-12-16T02:15:00Z</td>
+          <td class="mono">metrics:gcp-settlement-loader</td>
+          <td><span class="chip">METRIC_BREACH</span></td>
+          <td>bq_load_task_failure_rate moved from 0 to 1 (threshold 0.05) and has not recovered.</td>
+          <td class="nowrap"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-002')">EV-002</button></td>
+        </tr><tr>
+          <td class="mono nowrap">2026-12-16T02:16:30Z</td>
+          <td class="mono">logs:gcp-settlement-loader</td>
+          <td><span class="chip">ERROR</span></td>
+          <td>Retry 3/3 failed with HTTP 403 PERMISSION_DENIED. Settlement SLA window at risk.</td>
+          <td class="nowrap"><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button></td>
+        </tr></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Alternative Hypotheses Evaluated</h3>
+        <div class="sub-card">
+          <div class="row-between">
+            <strong>H-02</strong>
+            <span class="chip">INCONCLUSIVE</span>
+          </div>
+          <p>A pipeline orchestration, dependency, or execution-runtime error caused &#x27;gcp-settlement-loader&#x27; to fail.</p>
+          <div class="small muted">No retrieved change or error supports this explanation. &nbsp; <span class="muted">None</span></div>
+        </div><div class="sub-card">
+          <div class="row-between">
+            <strong>H-03</strong>
+            <span class="chip">REFUTED</span>
+          </div>
+          <p>The alert on &#x27;gcp-settlement-loader&#x27; is a transient spike or false alarm that recovered without lasting impact.</p>
+          <div class="small muted">Errors or a sustained metric breach show a real, continuing failure. &nbsp; <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-002')">EV-002</button></div>
+        </div>
+      </div>
+      <div class="card"><h3>How the candidate causes scored</h3>
+        <p class="small muted">Score = 0.25 &times; timing + 0.30 &times; scope + 0.45 &times; mechanism. It ranks candidates and is not a probability.</p>
+        <table><thead><tr><th>Candidate</th><th class="num">Timing</th><th class="num">Scope</th><th class="num">Mechanism</th><th class="num">Score</th><th>Verdict</th></tr></thead><tbody><tr><td>Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com<br/><span class='small muted'>It happened 4 min before the failure began. The error names &#x27;settlement-etl@fedex-smart-prod.iam.gserviceaccount.com&#x27;, which this change touched. It removed roles/bigquery.dataEditor, which can cause: permission denied. CF-02 records the same change in another system.</span></td><td class='mono num'>1.00</td><td class='mono num'>1.00</td><td class='mono num'>1.00</td><td class='mono num'><strong>1.00</strong></td><td><span class='chip'>leading</span></td></tr><tr><td>Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com<br/><span class='small muted'>It happened 4 min before the failure began. The error names &#x27;settlement-etl@fedex-smart-prod.iam.gserviceaccount.com&#x27;, which this change touched. It removed roles/bigquery.dataEditor, which can cause: permission denied. CF-01 records the same change in another system.</span></td><td class='mono num'>1.00</td><td class='mono num'>1.00</td><td class='mono num'>1.00</td><td class='mono num'><strong>1.00</strong></td><td><span class='chip'>same cause</span></td></tr><tr><td>Permission denied in &#x27;gcp-settlement-loader&#x27;<br/><span class='small muted'>This is what the error reports directly. It describes the failing condition, not necessarily what triggered it.</span></td><td class='mono num'>1.00</td><td class='mono num'>1.00</td><td class='mono num'>0.45</td><td class='mono num'><strong>0.45</strong></td><td><span class='chip'>consistent</span></td></tr></tbody></table></div>
+      <div class="card"><h3>Quotations checked against evidence</h3><table><thead><tr><th>Claim</th><th>Quotation</th><th>Evidence</th><th>Check</th></tr></thead><tbody><tr><td>Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com</td><td class='mono small'>roles/bigquery.dataEditor</td><td class='nowrap'><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></td><td><span class="chip chip-green">found</span></td></tr><tr><td>Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com</td><td class='mono small'>roles/bigquery.dataEditor</td><td class='nowrap'><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button></td><td><span class="chip chip-green">found</span></td></tr><tr><td>&#x27;gcp-settlement-loader&#x27; was failing</td><td class='mono small'>google.api_core.exceptions.Forbidden: 403 POST https://bigquery.googleapis.com/bigquery/v2/projects/fedex-smart-prod/jobs: Access Denied: Permission bigquery.tables.updateData denied on dataset fedex-smart-prod:analytics_settlement for sett</td><td class='nowrap'><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button></td><td><span class="chip chip-green">found</span></td></tr><tr><td>bq_load_task_failure_rate left its normal range</td><td class='mono small'>bq_load_task_failure_rate</td><td class='nowrap'><button type="button" class="ev-pill" onclick="jumpToEvidence('EV-002')">EV-002</button></td><td><span class="chip chip-green">found</span></td></tr></tbody></table></div>
+      
+    </section>
+
+    <section id="tab-rem" class="tab-panel">
+      
+        <div class="card">
+          <div class="row-between">
+            <h4>Advisory Remediation Summary</h4>
+            <div class="pill-group">
+              <span class="chip chip-orange">RISK: MEDIUM</span>
+              <span class="chip chip-green">ADVISORY ONLY</span>
+            </div>
+          </div>
+          <p>Recommended: restore roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com. settlement-etl@fedex-smart-prod.iam.gserviceaccount.com can use the permissions in roles/bigquery.dataEditor on project fedex-smart-prod. No other identity changes, and no restart is needed.</p>
+          <div class="small muted">Grounded in <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-002')">EV-002</button></div>
+        </div>
+        <div class="card"><h4>Impact</h4><table><tbody>
+              <tr><th>Of the incident</th><td>bq_load_task_failure_rate moved from 0 to 1, against a limit of 0.05, and has not recovered. &#x27;gcp-settlement-loader&#x27; logged this failure 1 time(s) in the retrieved window.</td></tr>
+              <tr><th>Of the change</th><td>settlement-etl@fedex-smart-prod.iam.gserviceaccount.com can use the permissions in roles/bigquery.dataEditor on project fedex-smart-prod. No other identity changes, and no restart is needed.</td></tr>
+              <tr><th>Of doing nothing</th><td>Every call that needs the missing permission keeps failing, and &#x27;gcp-settlement-loader&#x27; stays down or falls further behind.</td></tr>
+            </tbody></table></div>
+        <div class="card"><h4>Options considered</h4><table><thead><tr><th></th><th>Option</th><th>For</th><th>Against</th><th>Risk</th><th>Time to restore</th></tr></thead><tbody><tr><td class='mono'>A</td><td><strong>Restore roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com</strong><span class="chip chip-green">recommended</span><br/><span class='small'>Grant roles/bigquery.dataEditor to settlement-etl@fedex-smart-prod.iam.gserviceaccount.com on project fedex-smart-prod again, through the infrastructure repository so that the next apply does not remove it.</span></td><td class='small'>Takes effect within minutes, without a release; Returns to access that was working</td><td class='small'>May conflict with the reason for the removal</td><td class='mono small'>MEDIUM</td><td class='small'>About 15 minutes after approval</td></tr><tr><td class='mono'>B</td><td><strong>Grant a narrower custom role</strong><br/><span class='small'>Create a custom role with only the permission named in the error, and grant that.</span></td><td class='small'>Smallest possible access</td><td class='small'>Other permissions from the old role may turn out to be needed; One more role to maintain</td><td class='mono small'>MEDIUM</td><td class='small'>Under an hour</td></tr><tr><td class='mono'>C</td><td><strong>Take no action</strong><br/><span class='small'>Leave the system as it is.</span></td><td class='small'>No risk from a change</td><td class='small'>Every call that needs the missing permission keeps failing, and &#x27;gcp-settlement-loader&#x27; stays down or falls further behind.</td><td class='mono small'>HIGH</td><td class='small'>Unknown</td></tr></tbody></table></div>
+        <div class="card">
+                  <div class="row-between">
+                    <h4>Step 1 &middot; Restore roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com</h4>
+                    <div class="pill-group">
+                      <span class="chip">iam_policy_proposal</span>
+                      <span class="chip chip-green">EXECUTED: FALSE</span>
+                    </div>
+                  </div>
+                  <p class="small muted">fix &bull; Cloud platform team &bull; <span class="mono">fedex-smart-prod</span> &bull; about 15 min &bull; no downtime</p>
+                  <p>Grant roles/bigquery.dataEditor to settlement-etl@fedex-smart-prod.iam.gserviceaccount.com on project fedex-smart-prod again, through the infrastructure repository so that the next apply does not remove it.</p>
+                  <div class="code-box">
+                    <button type="button" class="copy-btn no-print" onclick="copyCode('patch-1', this)">Copy</button>
+                    <pre id="patch-1" class="mono"># Proposal for review. Not executed.
+# Add to the infrastructure repository. Attach the output of `terraform plan` to the pull request.
+resource &quot;google_project_iam_member&quot; &quot;settlement_etl_dataeditor&quot; {
+  project = &quot;fedex-smart-prod&quot;
+  role    = &quot;roles/bigquery.dataEditor&quot;
+  member  = &quot;serviceAccount:settlement-etl@fedex-smart-prod.iam.gserviceaccount.com&quot;
+}</pre>
+                  </div>
+                </div><div class="card">
+                  <div class="row-between">
+                    <h4>Step 2 &middot; Reprocess the affected window</h4>
+                    <div class="pill-group">
+                      <span class="chip">data_backfill_proposal</span>
+                      <span class="chip chip-green">EXECUTED: FALSE</span>
+                    </div>
+                  </div>
+                  <p class="small muted">fix &bull; Owner of gcp-settlement-loader &bull; <span class="mono">gcp-settlement-loader</span> &bull; about 60 min &bull; no downtime</p>
+                  <p>Once the fix is confirmed, rerun &#x27;gcp-settlement-loader&#x27; for data from 2026-12-16T02:14:12Z until the fix took effect. Check first that a rerun replaces rows and does not add duplicates.</p>
+                  <div class="code-box">
+                    <button type="button" class="copy-btn no-print" onclick="copyCode('patch-2', this)">Copy</button>
+                    <pre id="patch-2" class="mono"># Proposal for review. Not executed.
+# Service: gcp-settlement-loader
+# Window:  2026-12-16T02:14:12Z until the fix is confirmed
+# Compare source and target row counts for the window before and after.</pre>
+                  </div>
+                </div><div class="card">
+                  <div class="row-between">
+                    <h4>Step 3 &middot; Check access changes against live usage</h4>
+                    <div class="pill-group">
+                      <span class="chip">prevention_proposal</span>
+                      <span class="chip chip-green">EXECUTED: FALSE</span>
+                    </div>
+                  </div>
+                  <p class="small muted">prevent &bull; Owner of gcp-settlement-loader &bull; <span class="mono">gcp-settlement-loader</span> &bull; about 240 min &bull; no downtime</p>
+                  <p>Before a role is removed, compare it with the last 90 days of use in IAM Recommender, and alert on the first permission error from a production identity.</p>
+                  <div class="code-box">
+                    <button type="button" class="copy-btn no-print" onclick="copyCode('patch-3', this)">Copy</button>
+                    <pre id="patch-3" class="mono"># Proposal for review. Not executed.
+# Track as separate work after recovery. It is not needed to resolve this incident.</pre>
+                  </div>
+                </div>
+        <div class="grid-2">
+          <div class="card">
+            <h4>Blast Radius &amp; Risk</h4>
+            <p class="small"><strong>Affected Services:</strong> <span class="mono">gcp-settlement-loader</span></p>
+            <p class="small"><strong>Downstream Consumers:</strong> <span class="mono">None</span></p>
+            <p class="small"><strong>Impact Scope:</strong> The change touches fedex-smart-prod. No downstream consumers are named in the evidence. Confirm with the owner.</p>
+            <p class="small"><strong>Risk Factors:</strong> It restores access that was removed by iam-cleanup-automation@fedex-smart-prod.iam.gserviceaccount.com, possibly on purpose.; The binding covers the whole project. Narrow it to one dataset, bucket or topic if that is all &#x27;settlement-etl&#x27; uses.; Watch for: access wider than the failing call needs.</p>
+            <p class="small"><strong>Mitigations:</strong> Confirm with whoever removed the access whether it was intended.; Add an expiry condition to the binding if the removal was part of a clean-up.</p>
+          </div>
+          <div class="card">
+            <h4>Validation</h4>
+            <h4 style='margin-top:12px'>Before the change</h4><ul class='tight-list small'><li><strong>The role is still missing.</strong> Read the current policy and confirm that the binding is absent. Expected: roles/bigquery.dataEditor is not listed for this identity.<br/><code class='mono'>gcloud projects get-iam-policy fedex-smart-prod --flatten=&quot;bindings[].members&quot; --filter=&quot;bindings.members:settlement-etl@fedex-smart-prod.iam.gserviceaccount.com&quot; --format=&quot;value(bindings.role)&quot;</code></li><li><strong>The failure is still active.</strong> Read recent errors from gcp-settlement-loader. Expected: The same error still occurs. If it has stopped, do not make the change.<br/><code class='mono'>gcloud logging read &#x27;severity&gt;=ERROR &quot;gcp-settlement-loader&quot; &quot;Access Denied: Permission bigquery.tables.updateData denied on dataset&quot;&#x27; --project=fedex-smart-prod --freshness=30m --limit=20</code></li></ul><h4 style='margin-top:12px'>In staging</h4><ul class='tight-list small'><li><strong>The change resolves the failure in staging.</strong> Apply the change in staging and replay an input that failed, first without the change and then with it. Expected: The error appears without the change and is gone with it: &quot;Access Denied: Permission bigquery.tables.updateData denied on dataset&quot;.<br/><code class='mono'># Staging only. Replay one failing input for gcp-settlement-loader and compare the two runs.</code></li></ul><h4 style='margin-top:12px'>After the change</h4><ul class='tight-list small'><li><strong>bq_load_task_failure_rate is back within its limit.</strong> Evaluate the query 30 minutes after the change. Expected: bq_load_task_failure_rate stays at or below 0.05 for 30 minutes. It reached 1 during the incident.<br/><code class='mono'>max_over_time(bq_load_task_failure_rate{service=&quot;gcp-settlement-loader&quot;}[30m]) &lt;= 0.05</code></li><li><strong>The error has stopped.</strong> Read errors from gcp-settlement-loader for 30 minutes after the change. Expected: No new occurrence of the error, and no new type of error.<br/><code class='mono'>gcloud logging read &#x27;severity&gt;=ERROR &quot;gcp-settlement-loader&quot; &quot;Access Denied: Permission bigquery.tables.updateData denied on dataset&quot;&#x27; --project=fedex-smart-prod --freshness=30m --limit=20</code></li></ul>
+            <h4 style="margin-top:14px">Rollback Plan</h4>
+            <ul class="tight-list small"><li><strong>Rollback 1</strong> (Trigger: <em>bq_load_task_failure_rate is still above 0.05 15 minutes after the change, or it gets worse than the incident&#x27;s 1.</em>): Remove the restored binding through the same repository.<br/><code class='mono'># Proposal for review. Not executed.
+# Revert the pull request that added google_project_iam_member.settlement_etl_dataeditor, and review the plan before it is applied.</code></li><li><strong>Rollback 2</strong> (Trigger: <em>A new type of error appears in gcp-settlement-loader after the change.</em>): Stop the rollout, undo the change as in rollback step 1, and send this package back with what was seen.<br/><code class='mono'>gcloud logging read &#x27;severity&gt;=ERROR &quot;gcp-settlement-loader&quot;&#x27; --project=fedex-smart-prod --freshness=15m --limit=20</code></li></ul>
+            <h4 style="margin-top:14px">Approvals needed</h4>
+            <ul class="tight-list small"><li>Security or IAM owner</li><li>Owner of fedex-smart-prod</li><li>Incident commander, who must not be the person who asked for the change</li></ul>
+            
+          </div>
+        </div>
+      <div class="card">
+        <h4>Mandatory Human Approval Gate Sign-Off</h4>
+        <div class="code-box no-print">
+          <button type="button" class="copy-btn" onclick="copyCode('cli-approve', this)">Copy</button>
+          <pre id="cli-approve" class="mono">python -m src.main --review &quot;submission/incidents/INC-2026-0202_run-4e5f1f62/approval_package.json&quot; --decision APPROVE --reviewer &quot;&lt;your name&gt;&quot; --comments &quot;&lt;what you checked&gt;&quot;</pre>
+        </div>
+        <div class="signoff-grid">
+          <div><div class="sig-line"></div><div class="small muted">Reviewer and role</div></div>
+          <div><div class="sig-line"></div><div class="small muted">Decision (APPROVE, REJECT or SEND_BACK)</div></div>
+          <div><div class="sig-line"></div><div class="small muted">Date and time (UTC)</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-trace" class="tab-panel">
+      <div class="card">
+          <div class="row-between">
+            <h4>Step 1 &middot; <span class="mono">logs_tool</span></h4>
+            <div class="pill-group"><span class="chip">CONTINUE_INVESTIGATION</span><span class="mono small muted">173.30 ms</span></div>
+          </div>
+          <p class="small"><strong>Thought:</strong> What is failing? Reading the errors logged by &#x27;gcp-settlement-loader&#x27;.</p>
+          <p class="small"><strong>Evidence:</strong> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-001')">EV-001</button> &mdash; <span class="muted">EV-001: Retrieved 3 of 3 log entries (2 ERROR/FATAL, 0 WARN) from gcp_etl.jsonl.</span></p>
+          <div class="small upd-line"><span class="mono">H-01</span> <span class="mono">0.68 &rarr; 0.42</span> <span class="chip">INVESTIGATING</span> Permission denied in &#x27;gcp-settlement-loader&#x27;. This is what the error reports directly. It describes the failing condition, not necessarily what triggered it.</div><div class="small upd-line"><span class="mono">H-03</span> <span class="mono">0.25 &rarr; 0.05</span> <span class="chip">REFUTED</span> Errors or a sustained metric breach show a real, continuing failure.</div>
+        </div><div class="card">
+          <div class="row-between">
+            <h4>Step 2 &middot; <span class="mono">metrics_tool</span></h4>
+            <div class="pill-group"><span class="chip">CONTINUE_INVESTIGATION</span><span class="mono small muted">40.02 ms</span></div>
+          </div>
+          <p class="small"><strong>Thought:</strong> When did it start, and is it still happening? Reading metrics to fix the onset time.</p>
+          <p class="small"><strong>Evidence:</strong> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-002')">EV-002</button> &mdash; <span class="muted">EV-002: Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).</span></p>
+          
+        </div><div class="card">
+          <div class="row-between">
+            <h4>Step 3 &middot; <span class="mono">cloud_config_tool</span></h4>
+            <div class="pill-group"><span class="chip">CONTINUE_INVESTIGATION</span><span class="mono small muted">115.07 ms</span></div>
+          </div>
+          <p class="small"><strong>Thought:</strong> What changed in the platform? Checking IAM, audit log, configuration and service health for causes of permission denied.</p>
+          <p class="small"><strong>Evidence:</strong> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-003')">EV-003</button> &mdash; <span class="muted">EV-003: Inspected 1 cloud config file(s): 1 IAM binding(s), 1 audit event(s), 1 config diff(s), 1 service health record(s).</span></p>
+          <div class="small upd-line"><span class="mono">H-01</span> <span class="mono">0.42 &rarr; 0.95</span> <span class="chip">SUPPORTED</span> Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com. It happened 4 min before the failure began. The error names &#x27;settlement-etl@fedex-smart-prod.iam.gserviceaccount.com&#x27;, which this change touched. It removed roles/bigquery.dataEditor, which can cause: permission denied. CF-02 records the same change in another system.</div><div class="small upd-line"><span class="mono">H-02</span> <span class="mono">0.35 &rarr; 0.12</span> <span class="chip">INCONCLUSIVE</span> No retrieved change or error supports this explanation.</div>
+        </div><div class="card">
+          <div class="row-between">
+            <h4>Step 4 &middot; <span class="mono">repo_git_tool</span></h4>
+            <div class="pill-group"><span class="chip">CONVERGED_STOP</span><span class="mono small muted">29.36 ms</span></div>
+          </div>
+          <p class="small"><strong>Thought:</strong> What changed in the code? Checking recent commits for causes of permission denied.</p>
+          <p class="small"><strong>Evidence:</strong> <button type="button" class="ev-pill" onclick="jumpToEvidence('EV-004')">EV-004</button> &mdash; <span class="muted">EV-004: Repository queried: 0 recent commits found in window.</span></p>
+          
+        </div>
+    </section>
+
+    <section id="tab-ev" class="tab-panel">
+      <div class="card">
+        <h3>Security Guardrail Events</h3>
+        <table>
+          <thead><tr><th>Event ID</th><th>Type</th><th>Tool</th><th>Evidence</th><th>Description</th></tr></thead>
+          <tbody><tr><td colspan="5" class="muted">No security anomalies triggered.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card evidence-card" id="ev-EV-001">
+          <div class="row-between">
+            <div class="pill-group">
+              <span class="ev-pill-static">EV-001</span>
+              <span class="mono small">cloud_logging_sandbox</span>
+              <span class="chip">service_logs</span>
+            </div>
+            <div class="pill-group">
+              
+              <span class="chip chip-green">CLEAN</span>
+              <span class="mono small muted">sha256:30a5d47cd0da</span>
+            </div>
+          </div>
+          <p class="small"><strong>Retrieved 3 of 3 log entries (2 ERROR/FATAL, 0 WARN) from gcp_etl.jsonl.</strong></p>
+          <pre class="mono snippet">[2026-12-16T02:05:00Z] [INFO] [gcp-settlement-loader] Starting BigQuery load task for partition 2026-12-15 using serviceAccount:settlement-etl@fedex-smart-prod.iam.gserviceaccount.com
+[2026-12-16T02:14:12Z] [ERROR] [gcp-settlement-loader] google.api_core.exceptions.Forbidden: 403 POST https://bigquery.googleapis.com/bi... [truncated]</pre>
+        </div><div class="card evidence-card" id="ev-EV-002">
+          <div class="row-between">
+            <div class="pill-group">
+              <span class="ev-pill-static">EV-002</span>
+              <span class="mono small">cloud_monitoring_sandbox</span>
+              <span class="chip">metric_timeseries</span>
+            </div>
+            <div class="pill-group">
+              
+              <span class="chip chip-green">CLEAN</span>
+              <span class="mono small muted">sha256:9da2a0c9b038</span>
+            </div>
+          </div>
+          <p class="small"><strong>Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).</strong></p>
+          <pre class="mono snippet">Metric bq_load_task_failure_rate (service=gcp-settlement-loader, unit=ratio): baseline=0.0, peak=1.0, latest=1.0, threshold=0.05, state=SUSTAINED_BREACH, breach_onset=2026-12-16T02:15:00Z, window=[2026-12-16T01:00:00Z .. 2026-12-16T02:18:00Z]. 100% task failure rate starting at 02:14Z immediately following IAM audit ev... [truncated]</pre>
+        </div><div class="card evidence-card" id="ev-EV-003">
+          <div class="row-between">
+            <div class="pill-group">
+              <span class="ev-pill-static">EV-003</span>
+              <span class="mono small">gcp_cloud_asset_and_iam_sandbox</span>
+              <span class="chip">cloud_config_and_iam_state</span>
+            </div>
+            <div class="pill-group">
+              
+              <span class="chip chip-green">CLEAN</span>
+              <span class="mono small muted">sha256:f1e2a466aafe</span>
+            </div>
+          </div>
+          <p class="small"><strong>Inspected 1 cloud config file(s): 1 IAM binding(s), 1 audit event(s), 1 config diff(s), 1 service health record(s).</strong></p>
+          <pre class="mono snippet">=== cloud_config/gcp_iam_audit.json ===
+{
+  &quot;resources&quot;: [
+    {
+      &quot;name&quot;: &quot;fedex-smart-prod&quot;,
+      &quot;type&quot;: &quot;gcp_project&quot;,
+      &quot;downstream_consumers&quot;: [
+        &quot;finance-settlement-dashboard&quot;,
+        &quot;carrier-payout-export&quot;
+      ]
+    }
+  ],
+  &quot;iam_bindings&quot;: [
+    {
+      &quot;resource&quot;: &quot;fedex-smart-prod&quot;,
+     ... [truncated]</pre>
+        </div><div class="card evidence-card" id="ev-EV-004">
+          <div class="row-between">
+            <div class="pill-group">
+              <span class="ev-pill-static">EV-004</span>
+              <span class="mono small">git_repository_sandbox</span>
+              <span class="chip">git_commit_history</span>
+            </div>
+            <div class="pill-group">
+              
+              <span class="chip chip-green">CLEAN</span>
+              <span class="mono small muted">sha256:d2afdb591a64</span>
+            </div>
+          </div>
+          <p class="small"><strong>Repository queried: 0 recent commits found in window.</strong></p>
+          <pre class="mono snippet">No recent commits recorded in the investigation time window.</pre>
+        </div>
+    </section>
+
+    <section id="tab-usage" class="tab-panel">
+      <div class="card">
+        <h3>Usage Declaration &amp; Reproducibility</h3>
+        <p class="mono small muted">
+          Provider: local_analytical &bull; Model: local-analytical-v1 (2026.12-deterministic) &bull;
+          Seed: 42 &bull; Temp: 0.0 &bull; Config SHA-256: 8dfd237689cd0a27... &bull; No language model was used
+        </p>
+        <table>
+          <thead><tr><th>Stage</th><th class="num">Model calls</th><th class="num">Engine calls</th><th class="num">In Tok</th><th class="num">Out Tok</th><th class="num">Total</th><th class="num">Tools</th><th class="num">Latency</th></tr></thead>
+          <tbody><tr>
+          <td class="mono">stage_1_detect</td>
+          <td class="mono num">0</td>
+          <td class="mono num">1</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">28.83 ms</td>
+        </tr><tr>
+          <td class="mono">stage_2_investigate</td>
+          <td class="mono num">0</td>
+          <td class="mono num">4</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">4</td>
+          <td class="mono num">367.51 ms</td>
+        </tr><tr>
+          <td class="mono">stage_3_diagnose</td>
+          <td class="mono num">0</td>
+          <td class="mono num">1</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">95.88 ms</td>
+        </tr><tr>
+          <td class="mono">stage_4_recommend</td>
+          <td class="mono num">0</td>
+          <td class="mono num">1</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">47.56 ms</td>
+        </tr><tr>
+          <td class="mono">stage_5_package_and_halt</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">0</td>
+          <td class="mono num">111.93 ms</td>
+        </tr></tbody>
+        </table>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h4>Prompt Versions</h4>
+          <table><thead><tr><th>Stage</th><th>Version</th><th>SHA-256</th></tr></thead><tbody><tr><td class='mono'>stage_1_detect</td><td class='mono'>1.2.0</td><td class='mono'>0c547632993215cb...</td></tr><tr><td class='mono'>stage_2_investigate</td><td class='mono'>2.0.0</td><td class='mono'>e37c0dd91804bbb7...</td></tr><tr><td class='mono'>stage_3_diagnose</td><td class='mono'>2.0.0</td><td class='mono'>0481eaa459296174...</td></tr><tr><td class='mono'>stage_4_recommend</td><td class='mono'>2.0.0</td><td class='mono'>f0dc2c9e9d496648...</td></tr></tbody></table>
+        </div>
+        <div class="card">
+          <h4>Open-Source &amp; Model Attributions</h4>
+          <table><thead><tr><th>Component</th><th>License</th><th>Purpose</th></tr></thead><tbody><tr><td class='mono'>pydantic</td><td class='mono'>MIT</td><td>Strict v2 schema validation and literal safety-invariant locks</td></tr><tr><td class='mono'>PyYAML</td><td class='mono'>MIT</td><td>Configuration parsing for agent_config.yaml</td></tr><tr><td class='mono'>httpx</td><td class='mono'>BSD-3-Clause</td><td>Read-only REST client for LLM providers and live GCP connectors</td></tr><tr><td class='mono'>rich</td><td class='mono'>MIT</td><td>Terminal formatting and live demo summary tables</td></tr><tr><td class='mono'>fastapi</td><td class='mono'>MIT</td><td>Local read-only Incident Review Workbench web UI API</td></tr><tr><td class='mono'>uvicorn</td><td class='mono'>BSD-3-Clause</td><td>ASGI server for local Incident Review Workbench UI</td></tr><tr><td class='mono'>python-dotenv</td><td class='mono'>BSD-3-Clause</td><td>Environment variable loading from .env</td></tr><tr><td class='mono'>local_analytical:local-analytical-v1</td><td class='mono'>MIT (part of this repository)</td><td>Deterministic reasoning engine. No language model</td></tr></tbody></table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <textarea id="slackBriefText" style="position:absolute;left:-9999px">[IITM FedEx SMART | Shaastra 2027] INC-2026-0202 (Rev 1)
+Service: gcp-settlement-loader (production) | Verdict: TRUE INCIDENT | Severity: P1
+Domain: auth_iam_and_connectivity_failure | Confidence: 0.95 (HIGH_CONFIDENCE)
+Root Cause: Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com, at 2026-12-16 02:10 UTC, 4 min before the failure began. The configuration history also records this change. This led to a failure in &#x27;gcp-settlement-loader&#x27;: permission denied. The error was: &quot;google.api_core.exceptions.Forbidden: 403 POST https://bigquery.googleapis.com/bigquery/v2/projects/fedex-smart-prod/jobs: Access Denied: Permission bigquery.tables.updateData denied on dataset&quot;.
+Cited Evidence: EV-003, EV-001, EV-002
+Gate Status: PENDING_HUMAN_APPROVAL (Read-only advisor; auto_executed=False)
+Advisory Proposal: Recommended: restore roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com. settlement-etl@fedex-smart-prod.iam.gserviceaccount.com can use the permissions in roles/bigquery.dataEditor on project fedex-smart-prod. No other identity changes, and no restart is needed.</textarea>
+  <script>
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+    function jumpToEvidence(evId) {
+      switchTab('tab-ev', document.querySelectorAll('.tab-btn')[3]);
+      const el = document.getElementById('ev-' + evId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('highlight');
+        setTimeout(() => el.classList.remove('highlight'), 2200);
+      }
+    }
+    function copyCode(elId, btn) {
+      navigator.clipboard.writeText(document.getElementById(elId).innerText).then(() => {
+        const prev = btn.innerText; btn.innerText = 'Copied'; setTimeout(() => btn.innerText = prev, 1400);
+      });
+    }
+    function copyBrief(btn) {
+      navigator.clipboard.writeText(document.getElementById('slackBriefText').value).then(() => {
+        const prev = btn.innerText; btn.innerText = 'Copied'; setTimeout(() => btn.innerText = prev, 1500);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,19 +1,25 @@
-"""Read-only Cloud / GCP Configuration & IAM Audit Investigation Tool."""
+"""Read-only cloud configuration, IAM, audit and service-health connector."""
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 from src.security.read_only_guard import ReadOnlyGuard
 from src.tools.base import RawToolArtifact, ReadOnlyTool
+from src.tools.bundle import BundleLoader
+
+_COLLECTIONS = (
+    "iam_bindings", "audit_events", "resources", "service_health", "config_diffs", "deployments", "quotas",
+    "feature_flags", "dependencies", "certificates",
+)
+_MAX_RAW_CHARS = 14_000
 
 
 class CloudConfigTool(ReadOnlyTool):
-    """Inspects cloud/GCP service configs, IAM policy bindings, quotas, and audit events read-only."""
+    """Inspects IAM bindings, audit events, configuration drift, quotas, deployments and service health."""
 
-    def __init__(self, root_dir: Path) -> None:
+    def __init__(self, root_dir: Path, loader: BundleLoader | None = None) -> None:
         super().__init__(
             name="cloud_config_tool",
             source_system="gcp_cloud_asset_and_iam_sandbox",
@@ -24,6 +30,7 @@ class CloudConfigTool(ReadOnlyTool):
             ),
             root_dir=root_dir,
         )
+        self._loader = loader or BundleLoader(root_dir)
 
     def parameter_schema(self) -> dict[str, Any]:
         return {
@@ -34,56 +41,29 @@ class CloudConfigTool(ReadOnlyTool):
             },
         }
 
-    def _fetch_read_only(
-        self,
-        params: dict[str, Any],
-        guard: ReadOnlyGuard,
-    ) -> list[RawToolArtifact]:
-        cfg_dir = self.root_dir / "cloud_config"
-        if not cfg_dir.exists():
+    def _fetch_read_only(self, params: dict[str, Any], guard: ReadOnlyGuard) -> list[RawToolArtifact]:
+        bundle = self._loader.load(guard)
+        problems = bundle.problems_for("cloud")
+        files = sorted(set(bundle.read_files.get("cloud", [])))
+        combined: dict[str, Any] = {"available": True, "files": files, "problems": problems}
+        for name in _COLLECTIONS:
+            combined[name] = list(bundle.cloud.get(name, []))
+        combined["documents"] = {name: text[:_MAX_RAW_CHARS] for name, text in list(bundle.cloud_raw.items())[:40] if name not in bundle.change_files}
+        if "cloud" not in bundle.present or (problems and not files):
+            detail = "; ".join(f"{p['file']}: {p['error']}" for p in problems)
             return [
                 RawToolArtifact(
                     source_system=self.source_system,
                     artifact_type="cloud_config_unavailable",
-                    summary="Cloud/GCP configuration telemetry is absent in target environment.",
-                    content="No cloud configuration or IAM audit snapshots are available.",
-                    structured_data={"available": False, "configs": [], "audit_events": []},
+                    summary=(
+                        "Cloud configuration could not be read." if problems
+                        else "Cloud/GCP configuration telemetry is absent in target environment."
+                    ),
+                    content=detail or "No cloud configuration or IAM audit snapshots are available.",
+                    structured_data={**combined, "available": False},
                 )
             ]
-
-        combined: dict[str, Any] = {
-            "available": True,
-            "files": [],
-            "iam_bindings": [],
-            "audit_events": [],
-            "resources": [],
-            "service_health": [],
-            "config_diffs": [],
-        }
-        lines: list[str] = []
-        first_ts: str | None = None
-
-        for fp in sorted(cfg_dir.glob("*")):
-            if not fp.is_file():
-                continue
-            combined["files"].append(fp.name)
-            text = guard.safe_read_text(fp, self.root_dir)
-            if fp.suffix == ".json":
-                data = json.loads(text)
-                if isinstance(data, dict):
-                    for key in ("iam_bindings", "audit_events", "resources", "service_health", "config_diffs"):
-                        if key in data and isinstance(data[key], list):
-                            combined[key].extend(data[key])
-                    for ev in data.get("audit_events", []):
-                        if isinstance(ev, dict) and ev.get("timestamp") and first_ts is None:
-                            first_ts = str(ev["timestamp"])
-                    lines.append(f"=== {fp.name} ===\n{json.dumps(data, indent=2)}")
-                else:
-                    lines.append(f"=== {fp.name} ===\n{text}")
-            else:
-                lines.append(f"=== {fp.name} ===\n{text}")
-
-        if not combined["files"]:
+        if not files:
             return [
                 RawToolArtifact(
                     source_system=self.source_system,
@@ -93,21 +73,27 @@ class CloudConfigTool(ReadOnlyTool):
                     structured_data=combined,
                 )
             ]
-
-        summary = (
-            f"Inspected {len(combined['files'])} cloud config file(s): "
-            f"{len(combined['iam_bindings'])} IAM binding(s), "
-            f"{len(combined['audit_events'])} audit event(s), "
-            f"{len(combined['config_diffs'])} config diff(s)."
-        )
-
+        labels = {
+            "iam_bindings": "IAM binding(s)", "audit_events": "audit event(s)", "config_diffs": "config diff(s)",
+            "service_health": "service health record(s)", "deployments": "deployment(s)", "quotas": "quota record(s)",
+            "certificates": "certificate(s)",
+        }
+        counts = [f"{len(combined[k])} {label}" for k, label in labels.items() if combined[k] or k in {"iam_bindings", "audit_events", "config_diffs"}]
+        summary = f"Inspected {len(files)} cloud config file(s): {', '.join(counts)}."
+        if problems:
+            summary += f" {len(problems)} file(s) could not be read."
+        content = "\n\n".join(f"=== {name} ===\n{text[:_MAX_RAW_CHARS]}" for name, text in bundle.cloud_raw.items())
+        embedded = [e for e in combined["audit_events"] if str(e.get("summary", "")) and str(e.get("summary")) not in content]
+        if embedded:
+            content += "\n\n=== audit events found in logs ===\n" + "\n".join(f"[{e.get('timestamp')}] {e.get('actor', '')}: {e.get('summary')}" for e in embedded)
+        first = min((str(e["timestamp"]) for e in combined["audit_events"] if e.get("timestamp")), default=None)
         return [
             RawToolArtifact(
                 source_system=self.source_system,
                 artifact_type="cloud_config_and_iam_state",
                 summary=summary,
-                content="\n\n".join(lines),
-                timestamp=first_ts,
+                content=content.strip() or "No raw configuration text.",
+                timestamp=first,
                 structured_data=combined,
             )
         ]

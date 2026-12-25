@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Score the labelled incidents (fails if any is missed)
+        shell: bash
+        run: |
+          python -m src.main evaluate dev
+          python -m src.main evaluate holdout
+          python -m src.main evaluate formats
+          python -m src.main evaluate blind
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t incident-intelligence:ci .
+      - name: The server must refuse to listen on a network address without a key
+        run: |
+          if docker run --rm incident-intelligence:ci; then echo "It started without a key"; exit 1; fi
+      - name: With a key it becomes ready
+        run: |
+          docker volume create data
+          docker run --rm -v data:/data incident-intelligence:ci keys create --name ci --role admin > key.txt
+          docker run -d --name api -v data:/data -p 127.0.0.1:8080:8080 incident-intelligence:ci
+          for i in $(seq 20); do curl -fs http://127.0.0.1:8080/readyz && break; sleep 1; done
+          curl -fs -H "Authorization: Bearer $(cat key.txt)" http://127.0.0.1:8080/v1/whoami
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/v1/packages)" = 401

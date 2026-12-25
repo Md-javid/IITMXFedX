@@ -1,0 +1,363 @@
+{
+  "run_id": "run-7ba360f8",
+  "incident_id": "INC-2026-0101",
+  "started_at": "2026-12-25T10:29:58.829502+00:00",
+  "completed_at": "2026-12-25T10:30:01.219665+00:00",
+  "status": "PENDING_HUMAN_APPROVAL",
+  "stage_events": [
+    {
+      "stage": "stage_1_detect",
+      "timestamp": "2026-12-25T10:29:59.563615+00:00",
+      "summary": "Classified the alert as true incident, class schema_or_data_contract_change, severity P2.",
+      "details": {
+        "signal_id": "INC-2026-0101",
+        "classification": "TRUE_INCIDENT",
+        "is_true_incident": true,
+        "failure_domain": "schema_or_data_contract_change",
+        "secondary_domains": [],
+        "severity": "P2",
+        "rationale": "Signal indicates an active anomaly affecting 'shipment-events-ingestor' in 'production' with primary domain alignment 'schema_or_data_contract_change'. Proceeding to iterative read-only hypothesis verification.",
+        "initial_confidence": 0.78,
+        "indicators_observed": [
+          "Active failure/error descriptors detected in alert payload.",
+          "Non-zero error_rate reported (0.984)."
+        ],
+        "recommended_first_checks": [
+          "logs_tool",
+          "schema_registry_tool",
+          "repo_git_tool",
+          "metrics_tool"
+        ]
+      }
+    },
+    {
+      "stage": "stage_2_investigate",
+      "timestamp": "2026-12-25T10:30:00.310674+00:00",
+      "summary": "Made 5 read-only check(s): logs_tool, metrics_tool, schema_registry_tool, repo_git_tool, cloud_config_tool. Stopped because converged cause established.",
+      "details": {
+        "stop_reason": "converged_cause_established",
+        "converged": true,
+        "missing_sources": [],
+        "conflicting_signals": false
+      }
+    },
+    {
+      "stage": "stage_3_diagnose",
+      "timestamp": "2026-12-25T10:30:00.531416+00:00",
+      "summary": "Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg, at 2026-12-16 08:09 UTC, 77 s before the failure began. The commit history also records this change. This led to a failure in 'shipment-events-ingestor': expected field or column is missing. The error was: \"Schema deserialization failed for topic prod.shipment.events.v2: KeyError('package_weight_kg') - required field missing in payload (schema_version=5)\". Confidence 0.95.",
+      "details": {
+        "status": "determined",
+        "failure_domain": "schema_or_data_contract_change",
+        "root_cause_evidence_ids": [
+          "EV-003",
+          "EV-004",
+          "EV-001",
+          "EV-002"
+        ],
+        "citation_verification": {
+          "total_citations_checked": 17,
+          "valid_citations": 17,
+          "invalid_citations_removed": [],
+          "unverified_claims_flagged": [],
+          "all_claims_cited": true,
+          "quotes_checked": 4,
+          "quotes_verified": 4,
+          "unsupported_terms": []
+        },
+        "candidates": [
+          {
+            "candidate_id": "CF-01",
+            "kind": "change",
+            "description": "Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg",
+            "occurred_at": "2026-12-16T08:09:45Z",
+            "relative_to_onset": "at 2026-12-16 08:09 UTC, 77 s before the failure began",
+            "score": 1.0,
+            "timing": 1.0,
+            "scope": 1.0,
+            "mechanism": 1.0,
+            "verdict": "leading",
+            "reasons": [
+              "It happened 77 s before the failure began.",
+              "The error names 'prod.shipment.events.v2', which this change touched.",
+              "It removed field package_weight_kg, which can cause: expected field or column is missing.",
+              "CF-02 records the same change in another system."
+            ],
+            "evidence_ids": [
+              "EV-003"
+            ]
+          },
+          {
+            "candidate_id": "CF-02",
+            "kind": "change",
+            "description": "Commit e41b9c20 (\"chore(schema): rename package_weight_kg to gross_weight_kilograms and stringify…\") renamed field package_weight_kg to gross_weight_kilograms in schemas/shipment_event.avsc",
+            "occurred_at": "2026-12-16T08:08:30Z",
+            "relative_to_onset": "at 2026-12-16 08:08 UTC, 3 min before the failure began",
+            "score": 1.0,
+            "timing": 1.0,
+            "scope": 1.0,
+            "mechanism": 1.0,
+            "verdict": "same_cause",
+            "reasons": [
+              "It happened 3 min before the failure began.",
+              "The error names 'package_weight_kg', which this change touched.",
+              "It renamed field package_weight_kg to gross_weight_kilograms, which can cause: expected field or column is missing.",
+              "CF-01 records the same change in another system."
+            ],
+            "evidence_ids": [
+              "EV-004"
+            ]
+          },
+          {
+            "candidate_id": "OBSERVED",
+            "kind": "symptom",
+            "description": "Expected field or column is missing in 'shipment-events-ingestor'",
+            "occurred_at": "2026-12-16T08:11:02Z",
+            "relative_to_onset": "at 08:11 UTC, as the failure began",
+            "score": 0.5,
+            "timing": 1.0,
+            "scope": 1.0,
+            "mechanism": 0.5,
+            "verdict": "consistent",
+            "reasons": [
+              "This is what the error reports directly. It describes the failing condition, not necessarily what triggered it."
+            ],
+            "evidence_ids": [
+              "EV-001"
+            ]
+          }
+        ],
+        "model_review": null
+      }
+    },
+    {
+      "stage": "stage_4_recommend",
+      "timestamp": "2026-12-25T10:30:01.021203+00:00",
+      "summary": "Recommended: restore field package_weight_kg in 'prod.shipment.events.v2-value'. The contract 'prod.shipment.events.v2-value' gains a new version. It is read by shipment-events-ingestor, eta-prediction-feature-store, billing-reconciliation-job. Risk medium. 4 step(s) proposed, none executed.",
+      "details": {
+        "strategy": "restore_contract",
+        "options": [
+          "Restore field package_weight_kg in 'prod.shipment.events.v2-value'",
+          "Change the consumer",
+          "Take no action"
+        ],
+        "policy_findings": []
+      }
+    },
+    {
+      "stage": "stage_5_package_and_halt",
+      "timestamp": "2026-12-25T10:30:01.218642+00:00",
+      "summary": "Built package PKG-INC-2026-0101-run-7ba360f8, revision 1, and stopped at PENDING_HUMAN_APPROVAL. Nothing was executed.",
+      "details": {
+        "content_digest": "c90e635e4c3eca6424ca681d120d8d046ff1bcf9a827a43c9a8f85366c03980b",
+        "artifacts": {
+          "run_dir": "submission/incidents/INC-2026-0101_run-7ba360f8",
+          "approval_package_json": "submission/incidents/INC-2026-0101_run-7ba360f8/approval_package.json",
+          "incident_report_md": "submission/incidents/INC-2026-0101_run-7ba360f8/incident_report.md",
+          "incident_report_html": "submission/incidents/INC-2026-0101_run-7ba360f8/incident_report.html",
+          "trace_json": "submission/incidents/INC-2026-0101_run-7ba360f8/trace.json",
+          "trace_log": "submission/incidents/INC-2026-0101_run-7ba360f8/trace.log",
+          "usage_declaration_json": "submission/incidents/INC-2026-0101_run-7ba360f8/usage_declaration.json"
+        }
+      }
+    }
+  ],
+  "investigation_steps": [
+    {
+      "step_number": 1,
+      "thought": "What is failing? Reading the errors logged by 'shipment-events-ingestor'.",
+      "selected_tool": "logs_tool",
+      "tool_params": {
+        "service": "shipment-events-ingestor",
+        "limit": 50
+      },
+      "evidence_ids_collected": [
+        "EV-001"
+      ],
+      "masked_snippet": "EV-001: Retrieved 4 of 4 log entries (3 ERROR/FATAL, 0 WARN) from pipeline.jsonl.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.68,
+          "new_confidence": 0.42,
+          "new_status": "INVESTIGATING",
+          "reason": "Expected field or column is missing in 'shipment-events-ingestor'. This is what the error reports directly. It describes the failing condition, not necessarily what triggered it.",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.35,
+          "new_confidence": 0.05,
+          "new_status": "REFUTED",
+          "reason": "Errors or a sustained metric breach show a real, continuing failure.",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 376.33,
+      "timestamp": "2026-12-25T10:29:59.953694+00:00"
+    },
+    {
+      "step_number": 2,
+      "thought": "When did it start, and is it still happening? Reading metrics to fix the onset time.",
+      "selected_tool": "metrics_tool",
+      "tool_params": {
+        "service": "shipment-events-ingestor"
+      },
+      "evidence_ids_collected": [
+        "EV-002"
+      ],
+      "masked_snippet": "EV-002: Analyzed 2 metric series (2 sustained breach, 0 recovered/transient).",
+      "hypothesis_updates": [],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 150.19,
+      "timestamp": "2026-12-25T10:30:00.104310+00:00"
+    },
+    {
+      "step_number": 3,
+      "thought": "A data-contract change can cause expected field or column is missing. Comparing schema versions.",
+      "selected_tool": "schema_registry_tool",
+      "tool_params": {},
+      "evidence_ids_collected": [
+        "EV-003"
+      ],
+      "masked_snippet": "EV-003: Inspected 1 schema subject(s); 1 exhibit breaking schema/data-contract drift.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.42,
+          "new_confidence": 0.95,
+          "new_status": "SUPPORTED",
+          "reason": "Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg. It happened 77 s before the failure began. The error names 'prod.shipment.events.v2', which this change touched. It removed field package_weight_kg, which can cause: expected field or column is missing.",
+          "cited_evidence_ids": [
+            "EV-003",
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-03",
+          "previous_confidence": 0.25,
+          "new_confidence": 0.12,
+          "new_status": "INCONCLUSIVE",
+          "reason": "No retrieved change or error supports this explanation.",
+          "cited_evidence_ids": []
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 73.5,
+      "timestamp": "2026-12-25T10:30:00.178536+00:00"
+    },
+    {
+      "step_number": 4,
+      "thought": "What changed in the code? Checking recent commits for causes of expected field or column is missing.",
+      "selected_tool": "repo_git_tool",
+      "tool_params": {
+        "action": "inspect"
+      },
+      "evidence_ids_collected": [
+        "EV-004",
+        "EV-005"
+      ],
+      "masked_snippet": "EV-004: Retrieved 1 recent git commit(s) and diffs. | EV-005: Read 1 repository source/SQL file(s): consumer_ingest.py.",
+      "hypothesis_updates": [],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 43.17,
+      "timestamp": "2026-12-25T10:30:00.221808+00:00"
+    },
+    {
+      "step_number": 5,
+      "thought": "What changed in the platform? Checking IAM, audit log, configuration and service health for causes of expected field or column is missing.",
+      "selected_tool": "cloud_config_tool",
+      "tool_params": {
+        "resource": "shipment-events-ingestor",
+        "include_audit_logs": true
+      },
+      "evidence_ids_collected": [
+        "EV-006"
+      ],
+      "masked_snippet": "EV-006: Inspected 1 cloud config file(s): 0 IAM binding(s), 0 audit event(s), 0 config diff(s), 2 service health record(s).",
+      "hypothesis_updates": [],
+      "decision": "CONVERGED_STOP",
+      "latency_ms": 85.02,
+      "timestamp": "2026-12-25T10:30:00.310674+00:00"
+    }
+  ],
+  "security_events": [],
+  "evidence_summaries": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T08:11:02Z",
+      "summary": "Retrieved 4 of 4 log entries (3 ERROR/FATAL, 0 WARN) from pipeline.jsonl.",
+      "snippet": "[2026-12-16T08:05:10Z] [INFO] [shipment-events-ingestor] Consumed batch_id=98420 successfully (rows=1200, schema_version=4)\n[2026-12-16T08:11:02Z] [ERROR] [shipment-events-ingestor] Schema deserialization failed for topic prod.shipment.events.v2: KeyError('package_weight_kg') - required field missing in payload (schema... [truncated]",
+      "content_sha256": "1ca58035a5b0efbc262e1eb8184fa3650e7cb77d2ee62072e316efda22ffd4f9",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "metrics_tool",
+      "source_system": "cloud_monitoring_sandbox",
+      "artifact_type": "metric_timeseries",
+      "timestamp": "2026-12-16T08:12:00Z",
+      "summary": "Analyzed 2 metric series (2 sustained breach, 0 recovered/transient).",
+      "snippet": "Metric ingestor_deserialization_error_rate (service=shipment-events-ingestor, unit=ratio): baseline=0.001, peak=0.984, latest=0.984, threshold=0.01, state=SUSTAINED_BREACH, breach_onset=2026-12-16T08:12:00Z, window=[2026-12-16T08:00:00Z .. 2026-12-16T08:15:00Z]. Sustained near-100% failure starting immediately after 08... [truncated]",
+      "content_sha256": "682990dd0cb6476560adbf72b4c04b043dfc72c7966d2f3f4f04e131253ce412",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "schema_registry_tool",
+      "source_system": "schema_registry_sandbox",
+      "artifact_type": "schema_registry_diff",
+      "timestamp": "2026-12-16T08:09:45Z",
+      "summary": "Inspected 1 schema subject(s); 1 exhibit breaking schema/data-contract drift.",
+      "snippet": "Subject: prod.shipment.events.v2-value (compatibility=NONE, owner=shipment-producer-team, consumers=['shipment-events-ingestor', 'eta-prediction-feature-store', 'billing-reconciliation-job'], updated=2026-12-16T08:09:45Z)\n  v4 -> v5 at 2026-12-16T08:09:45Z: breaking_change=True | removed=['package_weight_kg'] | added=[... [truncated]",
+      "content_sha256": "7ddcc2671d13cd59a962e1c883f83977f2ce3e2baedd57d70ff9730cb53db7ee",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-004",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "git_commit_history",
+      "timestamp": "2026-12-16T08:08:30Z",
+      "summary": "Retrieved 1 recent git commit(s) and diffs.",
+      "snippet": "Commit e41b9c20f8 | 2026-12-16T08:08:30Z | author=upstream-producer-ci | msg=chore(schema): rename package_weight_kg to gross_weight_kilograms and stringify declared_value\n  files_changed=['schemas/shipment_event.avsc']\n  diff:\n--- a/schemas/shipment_event.avsc\n+++ b/schemas/shipment_event.avsc\n- {\"name\": \"package_weig... [truncated]",
+      "content_sha256": "7e39477faaa764e5cfb30f4c6543b3bd924ea1be1dc6c036236b7c0085402280",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-005",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "repository_source_files",
+      "timestamp": null,
+      "summary": "Read 1 repository source/SQL file(s): consumer_ingest.py.",
+      "snippet": "--- FILE: consumer_ingest.py ---\n\"\"\"Consumer ingestion mapping for shipment_events.\"\"\"\n\ndef transform_event(record: dict) -> dict:\n    return {\n        \"tracking_id\": record[\"tracking_id\"],\n        \"hub_code\": record[\"hub_code\"],\n        \"weight_kg\": float(record[\"package_weight_kg\"]),\n        \"declared_value_usd\": flo... [truncated]",
+      "content_sha256": "48896f87161625b16e1a4d42130deb09a17475b302ba4a2d2732c03537258e4d",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-006",
+      "tool_name": "cloud_config_tool",
+      "source_system": "gcp_cloud_asset_and_iam_sandbox",
+      "artifact_type": "cloud_config_and_iam_state",
+      "timestamp": null,
+      "summary": "Inspected 1 cloud config file(s): 0 IAM binding(s), 0 audit event(s), 0 config diff(s), 2 service health record(s).",
+      "snippet": "=== cloud_config/gcp_resources.json ===\n{\n  \"resources\": [\n    {\n      \"name\": \"shipment-events-ingestor\",\n      \"type\": \"dataflow_streaming_job\",\n      \"region\": \"us-central1\",\n      \"downstream_consumers\": [\n        \"eta-prediction-feature-store\",\n        \"billing-reconciliation-job\"\n      ]\n    }\n  ],\n  \"service_hea... [truncated]",
+      "content_sha256": "834380f0edb078a5bca9c34d2888a4d35cac0f65d2381cf7e77f7680d3f1bf72",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ]
+}

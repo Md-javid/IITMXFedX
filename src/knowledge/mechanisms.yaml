@@ -1,0 +1,478 @@
+# Failure mechanism catalogue.
+#
+# Each entry describes failure physics: how a symptom reads, and which kinds of change can produce it.
+# Nothing here refers to a specific incident, service, field or date.
+#
+#   patterns       regular expressions matched against error text and breaching metric names
+#   class          failure class reported to the reviewer
+#   intrinsic      how far the symptom alone identifies the cause when no change explains it (0 to 1)
+#   explained_by   change effect -> strength of explanation (0 to 1)
+#   needs          evidence that would confirm or refute the mechanism
+version: "2.0.0"
+
+mechanisms:
+  # ------------------------------------------------------------ access and connectivity
+  - id: permission_denied
+    title: Permission denied
+    class: auth_iam_and_connectivity_failure
+    intrinsic: 0.45
+    patterns:
+      - '\bpermission[_ ]denied\b'
+      - '\baccess denied\b'
+      - '\b(?:http|status|code|error)?[ :=]*403\b(?!\s*(?:ms|rows|records))'
+      - '\bforbidden\b'
+      - '\bdoes not have\b.{0,60}\b(?:permission|access|privilege)'
+      - '\bpermission\b.{0,80}\bdenied\b'
+      - '\binsufficient (?:permissions?|privileges?|authentication scopes?)\b'
+      - '\bnot authorized\b'
+    explained_by: {permission_removed: 1.0, identity_changed: 0.9, credential_changed: 0.5, network_rule_changed: 0.55, resource_moved: 0.5, endpoint_changed: 0.4}
+    needs: IAM policy history and audit log entries for the calling identity
+  - id: authentication_failed
+    title: Authentication failed
+    class: auth_iam_and_connectivity_failure
+    intrinsic: 0.5
+    patterns:
+      - '\bunauthenticated\b'
+      - '\bunauthorized\b'
+      - '\b(?:http|status|code|error)[ :=]*401\b'
+      - '\binvalid[_ ](?:grant|token|credentials?|api[ _]?key|client|signature)\b'
+      - '\b(?:token|credentials?|api key|secret)\b.{0,40}\b(?:expired|revoked|disabled|destroyed|rejected)\b'
+      - '\b(?:password )?authentication failed\b'
+      - '\blogin failed\b'
+      - '\b(?:user ?name|password|credentials?|login|passphrase)\b.{0,40}\b(?:not accepted|incorrect|rejected|refused|do(?:es)? not match)\b'
+      - '\bwrong password\b'
+      - '\bsecret version\b.{0,60}\b(?:disabled|destroyed|not found)\b'
+    explained_by: {credential_changed: 1.0, identity_changed: 0.8, permission_removed: 0.5, endpoint_changed: 0.4, version_changed: 0.3}
+    needs: secret rotation history and credential expiry dates
+  - id: connection_failed
+    title: Connection failed
+    class: auth_iam_and_connectivity_failure
+    intrinsic: 0.42
+    patterns:
+      - '\bconnection (?:refused|reset|closed|aborted)\b'
+      - '\beconn(?:refused|reset|aborted)\b'
+      - '\bno route to host\b'
+      - '\bnetwork is unreachable\b'
+      - '\b(?:failed|unable|cannot|could not) (?:to )?(?:connect|establish a? ?connection|reach)\b'
+      - '\bconnect(?:ion)? tim(?:ed[- ]?out|eout)\b'
+      - '\betimedout\b'
+      - '\bsocket (?:hang up|timeout)\b'
+    explained_by: {network_rule_changed: 1.0, endpoint_changed: 0.95, credential_changed: 0.3, limit_lowered.capacity: 0.5, disabled: 0.6, resource_deleted: 0.85, version_changed: 0.3}
+    needs: firewall and route changes, endpoint configuration and target service status
+  - id: dns_resolution_failure
+    title: DNS resolution failure
+    class: auth_iam_and_connectivity_failure
+    intrinsic: 0.62
+    patterns:
+      - '\bnxdomain\b'
+      - '\bservfail\b'
+      - '\bname or service not known\b'
+      - '\btemporary failure in name resolution\b'
+      - '\b(?:could not|cannot|unable to) resolve (?:host|hostname|address)\b'
+      - '\bdns\b.{0,40}\b(?:fail|error|timeout|resolution)\w*'
+      - '\bgetaddrinfo\b.{0,30}\b(?:enotfound|eai_again|failed)\b'
+      - '\bunknownhostexception\b'
+    explained_by: {endpoint_changed: 1.0, network_rule_changed: 0.8, resource_deleted: 0.9}
+    needs: DNS zone change history and resolver health
+  - id: tls_certificate_expiry
+    title: TLS certificate expired or invalid
+    class: tls_certificate_expiry
+    canonical_class: auth_iam_and_connectivity_failure
+    intrinsic: 0.86
+    patterns:
+      - '\bcertificate (?:has )?(?:expired|is not (?:yet )?valid)\b'
+      - '\bcertificate_verify_failed\b'
+      - '\bx509\b'
+      - '\bssl(?:v3)?[_ ](?:error|handshake)\b'
+      - '\btls handshake (?:error|failed|failure)\b'
+      - '\bcert(?:ificate)?\b.{0,20}\bexpir(?:ed|y)\b'
+      - '\bpkix path\b'
+      - '\btls_(?:failure|handshake)\w*'
+    explained_by: {credential_changed: 0.9, endpoint_changed: 0.5, version_changed: 0.4}
+    needs: certificate validity dates and renewal automation status
+
+  # ------------------------------------------------------------ schema and contracts
+  - id: missing_field
+    title: Expected field or column is missing
+    class: schema_or_data_contract_change
+    intrinsic: 0.5
+    patterns:
+      - '\bkeyerror\b'
+      - '\b(?:missing|required|unknown|unrecogni[sz]ed|unexpected|no such|undefined) (?:required )?(?:field|column|name|attribute|property|key)\b'
+      - '\b(?:field|column|attribute|property)\b.{0,60}\b(?:not found|does not exist|is missing|missing|cannot be resolved|not recogni[sz]ed)\b'
+      - '\bcannot resolve\b.{0,40}\bcolumn\b'
+      - '\bundefinedcolumn\b'
+      - '\bunrecognized name\b'
+    explained_by: {field_removed: 1.0, field_renamed: 1.0, field_required: 0.8, field_type_changed: 0.4, sql_logic_changed: 0.6, code_logic_changed: 0.5, version_changed: 0.4}
+    needs: schema version history for the producing dataset or topic
+  - id: type_mismatch
+    title: Value does not match the expected type
+    class: schema_or_data_contract_change
+    intrinsic: 0.48
+    patterns:
+      - '\btype mismatch\b'
+      - '\bexpected\b.{0,50}\b(?:got|received|found|but was|saw)\b'
+      - '\bdoes not match (?:the )?(?:expected )?format\b'
+      - '\b(?:cannot|could not|failed to|unable to) (?:cast|parse|convert|coerce|deserialize|decode)\b'
+      - '\bbad (?:int64|double|numeric|date|timestamp|bool) value\b'
+      - '\binvalid (?:date|timestamp|numeric|integer|literal|input syntax)\b'
+      - '\bdeseriali[sz]ation\b.{0,30}\b(?:fail|error)\w*'
+      - '\bavrotypeexception\b'
+      - '\bno matching signature\b'
+      - '\bnumberformatexception\b'
+    explained_by: {field_type_changed: 1.0, field_removed: 0.6, field_renamed: 0.6, sql_logic_changed: 0.6, code_logic_changed: 0.6, version_changed: 0.4, validation_changed: 0.5}
+    needs: schema version history and a sample of rejected records
+  - id: contract_incompatible
+    title: Producer and consumer contracts are incompatible
+    class: schema_or_data_contract_change
+    intrinsic: 0.6
+    patterns:
+      - '\bschema\b.{0,60}\b(?:incompatib|mismatch|drift|does not match|violat|evolution)\w*'
+      - '\bincompatible schema\b'
+      - '\b(?:data )?contract\b.{0,40}\b(?:violat|breach|broken|fail)\w*'
+      - '\bunknown magic byte\b'
+      - '\bschema\b.{0,30}\bnot found\b'
+    explained_by: {field_removed: 1.0, field_renamed: 1.0, field_type_changed: 1.0, field_required: 1.0, version_changed: 0.4}
+    needs: schema registry compatibility results
+
+  # ------------------------------------------------------------ SQL and transformation
+  - id: sql_arithmetic_error
+    title: Arithmetic error inside a query
+    class: sql_or_transformation_error
+    intrinsic: 0.5
+    patterns:
+      - '\bdivi(?:sion|de) by zero\b'
+      - '\bzerodivisionerror\b'
+      - '\b(?:numeric|integer|int64|float) overflow\b'
+      - '\bout of range\b.{0,30}\b(?:numeric|int64|integer|bignumeric)\b'
+    explained_by: {guard_removed: 1.0, sql_logic_changed: 0.95, code_logic_changed: 0.6, validation_changed: 0.6}
+    needs: recent changes to the model and the offending input rows
+  - id: sql_invalid_query
+    title: Query is invalid
+    class: sql_or_transformation_error
+    intrinsic: 0.52
+    patterns:
+      - '\b(?:sql )?syntax error\b'
+      - '\bsqlsyntaxerror\b'
+      - '\bambiguous (?:column|reference|name)\b'
+      - '\bneither grouped nor aggregated\b'
+      - '\bnot (?:in|part of) (?:the )?group by\b'
+      - '\b(?:subquery|scalar) .{0,30}\bmore than one (?:row|element)\b'
+      - '\btable\b.{0,60}\b(?:was )?not found\b'
+      - '\brelation\b.{0,60}\bdoes not exist\b'
+      - '\bfunction not found\b'
+    explained_by: {sql_logic_changed: 1.0, resource_deleted: 0.8, resource_moved: 0.8, field_removed: 0.6, field_renamed: 0.6, version_changed: 0.4}
+    needs: recent changes to the query and the tables it reads
+  - id: sql_duplicate_match
+    title: Join or merge produces duplicate rows
+    class: sql_or_transformation_error
+    intrinsic: 0.5
+    patterns:
+      - '\bmerge\b.{0,60}\bmatch(?:es|ed)?\b.{0,40}\bmore than one\b'
+      - '\bmust match at most one source row\b'
+      - '\bduplicate key\b'
+      - '\bunique constraint\b.{0,40}\bviolat\w*'
+      - '\b(?:fan[- ]?out|row explosion|cartesian)\b'
+      - '\bduplicate_(?:row|key|record)\w*'
+      - '\bduplicat(?:e|ed|ion)\b.{0,30}\b(?:rows?|records?|keys?|invoices?|orders?)\b'
+    explained_by: {dedup_removed: 1.0, join_changed: 1.0, sql_logic_changed: 0.85, limit_raised.load: 0.4, code_logic_changed: 0.5, schedule_changed: 0.5, disabled: 0.4}
+    needs: join and deduplication logic, and source key uniqueness
+  - id: query_resources_exceeded
+    title: Query needs more resources than allowed
+    class: sql_or_transformation_error
+    intrinsic: 0.5
+    patterns:
+      - '\bresources exceeded during query\b'
+      - '\bquery\b.{0,40}\b(?:exceeded|too (?:large|complex))\b'
+      - '\bbytes billed\b.{0,40}\bexceed\w*'
+    explained_by: {sql_logic_changed: 0.95, join_changed: 1.0, limit_lowered.capacity: 0.85, partition_filter_removed: 1.0}
+    needs: query plan, bytes scanned and slot allocation
+
+  # ------------------------------------------------------------ capacity and configuration
+  - id: out_of_memory
+    title: Process ran out of memory
+    class: infrastructure_or_config_drift
+    intrinsic: 0.5
+    patterns:
+      - '\boom[- ]?kill(?:ed)?\b'
+      - '\bout ?of ?memory\w*'
+      - '\bexit(?:ed)?(?: with)?(?: code| status)?[ :=]*137\b'
+      - '\bjava heap space\b'
+      - '\bmemory (?:limit|cgroup)\b.{0,40}\b(?:exceed|reach)\w*'
+      - '\bcannot allocate memory\b'
+      - '\bgc overhead limit\b'
+      - '\b(?:container|pod)_memory\w*'
+    explained_by: {limit_lowered.memory: 1.0, limit_raised.load: 0.85, version_changed: 0.5, code_logic_changed: 0.5, join_changed: 0.4}
+    needs: memory limit history and usage curve
+  - id: pool_exhausted
+    title: Connection or worker pool exhausted
+    class: infrastructure_or_config_drift
+    intrinsic: 0.5
+    patterns:
+      - '\b(?:connection )?pool\b.{0,40}\b(?:exhaust|timeout|timed out|limit|full)\w*'
+      - '\bconnection is not available\b'
+      - '\btoo many (?:connections|clients|open files)\b'
+      - '\bremaining connection slots\b'
+      - '\b(?:max(?:imum)?[_ ])?(?:connections?|threads?|workers?)\b.{0,20}\b(?:reached|exceeded|exhausted)\b'
+      - '\bpool_(?:usage|saturation|wait)\w*'
+    explained_by: {limit_lowered.capacity: 1.0, limit_raised.load: 0.9, limit_raised.timeout: 0.5, code_logic_changed: 0.5, version_changed: 0.4}
+    needs: pool size configuration and active connection count
+  - id: storage_exhausted
+    title: Storage is full
+    class: infrastructure_or_config_drift
+    intrinsic: 0.72
+    patterns:
+      - '\bno space left on device\b'
+      - '\benospc\b'
+      - '\bdisk (?:is )?(?:full|quota exceeded|pressure)\b'
+      - '\b(?:pvc|volume|filesystem|inode\w*)\b.{0,30}\b(?:full|exhaust)\w*'
+      - '\bdisk_(?:usage|used)\w*'
+    explained_by: {retention_changed: 1.0, limit_lowered.storage: 1.0, logging_increased: 0.9, disabled: 0.6, limit_raised.load: 0.5}
+    needs: volume growth history and retention settings
+  - id: workload_not_starting
+    title: Workload cannot start
+    class: infrastructure_or_config_drift
+    intrinsic: 0.45
+    patterns:
+      - '\bcrashloopbackoff\b'
+      - '\b(?:imagepullbackoff|errimagepull)\b'
+      - '\b(?:readiness|liveness|startup) probe failed\b'
+      - '\bfailed to start\b'
+      - '\bfailedscheduling\b'
+      - '\binsufficient (?:cpu|memory)\b'
+      - '\bback-off restarting\b'
+      - '\bfailed (?:liveness|readiness|startup) probe\b'
+    explained_by: {version_changed: 0.95, endpoint_changed: 0.85, config_value_changed: 0.7, limit_lowered.memory: 0.7, limit_lowered.timeout: 0.7, credential_changed: 0.6, code_logic_changed: 0.6, resource_deleted: 0.7}
+    needs: rollout history and container events
+  - id: configuration_invalid
+    title: Configuration is missing or invalid
+    class: infrastructure_or_config_drift
+    intrinsic: 0.58
+    patterns:
+      - '\b(?:missing|undefined|unset|invalid|unknown) (?:required )?(?:environment variable|env var|config(?:uration)?|setting|parameter|property)\b'
+      - '\b(?:environment variable|config(?:uration)? key)\b.{0,50}\b(?:not set|missing|undefined|required)\b'
+      - '\bcould not resolve placeholder\b'
+      - '\binvalid configuration\b'
+    explained_by: {config_value_changed: 0.95, config_removed: 1.0, endpoint_changed: 0.7, disabled: 0.6, version_changed: 0.5}
+    needs: configuration history for the workload
+  - id: resource_missing
+    title: Referenced resource does not exist
+    class: infrastructure_or_config_drift
+    intrinsic: 0.52
+    patterns:
+      - '\b(?:bucket|topic|subscription|dataset|queue|instance|secret|cluster)\b.{0,80}\b(?:not found|does not exist|no longer exists|was deleted)\b'
+      - '\bno such (?:bucket|topic|subscription|dataset|queue)\b'
+      - '\bresource[_ ]not[_ ]found\b'
+    explained_by: {resource_deleted: 1.0, resource_moved: 1.0, endpoint_changed: 0.95, config_value_changed: 0.6}
+    needs: resource lifecycle events in the audit log
+
+  - id: size_limit_exceeded
+    title: Message or request is larger than the limit
+    class: infrastructure_or_config_drift
+    intrinsic: 0.56
+    patterns:
+      - '\b(?:record|message|payload|request|entity|body|packet|document)\w*\b.{0,40}\btoo (?:large|big|long)\b'
+      - '\brecordtoolargeexception\b'
+      - '\b(?:larger|bigger|longer) than the (?:max(?:imum)?|configured|allowed)\b'
+      - '\b(?:http|status|code|error)[ :=]*413\b'
+      - '\bexceeds? (?:the )?max(?:imum)?\b.{0,30}\b(?:size|length|bytes)\b'
+      - '\bmax_allowed_packet\b'
+    explained_by: {limit_lowered.size: 1.0, limit_raised.load: 0.6, code_logic_changed: 0.6, version_changed: 0.5, sql_logic_changed: 0.4, field_added: 0.4}
+    needs: the size limit before and after onset, and the size of recent messages
+
+  # ------------------------------------------------------------ APIs and upstreams
+  - id: provider_withdrew
+    title: The other side no longer supports what the caller uses
+    class: api_failure_rate_limit_or_upstream
+    intrinsic: 0.82
+    patterns:
+      - '\b(?:http|status|code|error)[ :=]*(?:410|426)\b'
+      - '\b410 gone\b'
+      - '\b(?:is|are|has been|have been|was|were) (?:now )?(?:retired|sunset|decommissioned|discontinued|withdrawn|end[- ]of[- ]life)\b'
+      - '\bno longer (?:supported|accepted|available|offered|served)\b'
+      - '\b(?:api|endpoint|version|protocol|operation|method|model)\b.{0,40}\b(?:retired|sunset|discontinued|shut ?down)\b'
+    explained_by: {endpoint_changed: 1.0, version_changed: 0.95, config_value_changed: 0.7, code_logic_changed: 0.6}
+    needs: the provider's change notice and every caller that still uses the withdrawn version
+  - id: rate_limited
+    title: Caller exceeded an API rate limit
+    class: api_failure_rate_limit_or_upstream
+    intrinsic: 0.72
+    patterns:
+      - '\b(?:http|status|code|error)?[ :=]*429\b'
+      - '\btoo many requests\b'
+      - '\brate[- _]?limit(?:ed|ing|s)?\b'
+      - '\bthrottl(?:ed|ing)\b'
+      - '\w*_429_\w*|\w*throttle\w*'
+    explained_by: {limit_raised.load: 1.0, limit_lowered.rate: 1.0, code_logic_changed: 0.55, disabled: 0.6, schedule_changed: 0.6, cache_removed: 1.0}
+    needs: request rate by caller and the published limit
+  - id: upstream_failure
+    title: Upstream dependency is failing
+    class: api_failure_rate_limit_or_upstream
+    intrinsic: 0.66
+    patterns:
+      - '\b(?:http|status|code|error|returned|returning)[ :=]*50[0234]\b'
+      - '\b50[234] (?:bad gateway|service unavailable|gateway time-?out)\b'
+      - '\bbad gateway\b'
+      - '\bgateway time-?out\b'
+      - '\bupstream\b.{0,50}\b(?:fail|error|unavailable|timeout|timed out|unhealthy|reset)\w*'
+      - '\bcircuit breaker\b.{0,20}\b(?:open|tripped)\b'
+    explained_by: {endpoint_changed: 0.8, network_rule_changed: 0.6, limit_lowered.timeout: 0.6, limit_raised.load: 0.6, version_changed: 0.5, code_logic_changed: 0.4, disabled: 0.6}
+    needs: upstream status page, upstream error rate and recent upstream releases
+  - id: api_contract_rejected
+    title: API rejects the request as invalid
+    class: api_failure_rate_limit_or_upstream
+    intrinsic: 0.55
+    patterns:
+      - '\b(?:http|status|code|error)[ :=]*(?:400|404|405|406|409|411|412|415|422|428)\b'
+      - '\b(?:api|endpoint)\b.{0,40}\b(?:deprecated|removed|retired|sunset|no longer (?:supported|available))\b'
+      - '\bunsupported (?:api )?version\b'
+      - '\bbad request\b'
+    explained_by: {endpoint_changed: 1.0, version_changed: 0.9, code_logic_changed: 0.8, field_removed: 0.7, field_renamed: 0.8, config_value_changed: 0.5}
+    needs: API changelog and the exact rejected request shape
+  - id: deadline_exceeded
+    title: Operation timed out
+    class: api_failure_rate_limit_or_upstream
+    intrinsic: 0.35
+    patterns:
+      - '\bdeadline[_ ]exceeded\b'
+      - '\b(?:request|read|operation|query|call|task|job|execution|sensor|response)\b.{0,30}\btim(?:ed[- ]?out|e[- ]?out)\b'
+      - '\btimeout(?:error|exception)\b'
+      - '\w*_timeout_(?:rate|count|ratio)\w*'
+    explained_by: {limit_lowered.timeout: 1.0, limit_raised.load: 0.7, limit_lowered.capacity: 0.85, sql_logic_changed: 0.6, join_changed: 0.7, partition_filter_removed: 0.8, index_removed: 1.0, network_rule_changed: 0.6, code_logic_changed: 0.4, version_changed: 0.4, cache_removed: 0.8}
+    needs: latency by hop and timeout settings
+
+  # ------------------------------------------------------------ cloud platform
+  - id: platform_quota
+    title: Cloud quota exhausted
+    class: gcp_service_degradation_or_misconfiguration
+    intrinsic: 0.74
+    patterns:
+      - '\bquota ?exceeded\b'
+      - '\bexceeded\b.{0,40}\bquota\b'
+      - '\bresource[_ ]exhausted\b'
+      - '\brate ?limit ?exceeded\b.{0,60}\bgoogleapis\b'
+      - '\bquota (?:error|limit|exhausted)\b'
+      - '\bquota_(?:usage|utili[sz]ation)\w*'
+    explained_by: {limit_lowered.rate: 1.0, limit_lowered.capacity: 0.8, limit_raised.load: 0.95, schedule_changed: 0.7, code_logic_changed: 0.5, sql_logic_changed: 0.5}
+    needs: quota usage history and current limits
+  - id: platform_unavailable
+    title: Managed cloud service is degraded
+    class: gcp_service_degradation_or_misconfiguration
+    intrinsic: 0.6
+    patterns:
+      - '\bbackend ?error\b'
+      - '\bgoogleapis\.com\b.{0,120}\b(?:50[0234]|unavailable|internal error)\b'
+      - '\b(?:50[0234]|unavailable|internal error)\b.{0,120}\bgoogleapis\.com\b'
+      - '\b(?:stockout|zone_resource_pool_exhausted)\b'
+      - '\bserviceunavailable\b'
+      - '\b(?:bigquery|pub/?sub|dataflow|gcs|cloud (?:storage|run|sql|composer|spanner)|spanner|gke|composer)\b.{0,60}\b(?:unavailable|degraded|outage|disruption)\b'
+      - '\bstatus ?code\.unavailable\b'
+    explained_by: {endpoint_changed: 0.4, network_rule_changed: 0.4}
+    needs: Google Cloud service health for the region
+
+  # ------------------------------------------------------------ pipelines
+  - id: upstream_data_missing
+    title: Input data did not arrive
+    class: data_pipeline_failure
+    intrinsic: 0.66
+    patterns:
+      - '\b(?:no|zero|0) (?:input |source |matching )?files?\b.{0,40}\b(?:found|matched|matching|received|landed)\b'
+      - '\b(?:input|source|landing|partition|file|manifest)\b.{0,60}\b(?:not found|missing|does not exist|has not arrived|never arrived|not available|not landed)\b'
+      - '\bfilenotfound\w*'
+      - '\bno such (?:file|object)\b'
+      - '\bsensor\b.{0,40}\b(?:timed out|timeout|failed)\b'
+      - '\bupstream[_ ](?:task[_ ])?failed\b'
+      - '\b(?:empty|zero[- ]byte) (?:file|input|partition)\b'
+    explained_by: {endpoint_changed: 1.0, resource_moved: 1.0, schedule_changed: 0.95, resource_deleted: 0.9, retention_changed: 0.9, disabled: 0.9, code_logic_changed: 0.6, config_value_changed: 0.6, permission_removed: 0.5}
+    needs: arrival times of the upstream dataset and the producing job's run history
+  - id: orchestration_failure
+    title: Orchestrator or job runtime failed
+    class: data_pipeline_failure
+    intrinsic: 0.45
+    patterns:
+      - '\bdag\b.{0,40}\b(?:import error|broken|failed|timed out)\b'
+      - '\bzombie (?:task|job)\b'
+      - '\b(?:task|worker|executor|scheduler)\b.{0,40}\b(?:heartbeat|lost|not responding|died|exited unexpectedly|zombie)\b'
+      - '\bcheckpoint\b.{0,40}\b(?:fail|corrupt|expired)\w*'
+      - '\bconsumer group rebalanc\w*|\brebalance (?:storm|in progress)\b'
+      - '\boffset (?:commit failed|out of range)\b'
+      - '\b(?:consumer|partition|replication)[_ ]lag\b'
+      - '\b(?:backlog|watermark|oldest_unacked)\b'
+      - '\bjob\b.{0,30}\b(?:aborted|stuck|stalled)\b'
+      - '\block(?:ed)? by another run\b|\balready running\b'
+    explained_by: {schedule_changed: 0.95, limit_lowered.capacity: 0.95, limit_lowered.memory: 0.8, limit_lowered.timeout: 0.9, version_changed: 0.8, limit_raised.load: 0.7, code_logic_changed: 0.7, config_value_changed: 0.6, disabled: 0.7}
+    needs: scheduler and worker logs plus run history
+
+  # ------------------------------------------------------------ data quality
+  - id: data_unexpected_values
+    title: Source data contains unexpected values
+    class: data_quality_or_unexpected_source_data
+    intrinsic: 0.66
+    patterns:
+      - '\b(?:unexpected|too many|excess(?:ive)?) nulls?\b'
+      - '\bnull (?:values?|rate|ratio|percentage)\b'
+      - '\bnot[_ ]null\b.{0,60}\b(?:fail|violat)\w*'
+      - '\b(?:malformed|corrupt(?:ed)?|unparseable|garbled)\b.{0,40}\b(?:records?|rows?|files?|payloads?|data|csv|json|lines?)\b'
+      - '\b(?:expectation|data quality|quality (?:check|gate)|dq|validation)\b.{0,60}\b(?:fail|violat|breach|reject)\w*'
+      - '\b(?:negative|out[- ]of[- ]range|implausible|invalid|unexpected) (?:values?|weights?|amounts?|quantit(?:y|ies)|prices?|codes?|postal codes?|currenc(?:y|ies))\b'
+      - '\berror tokenizing data\b|\b(?:csv|json|xml|yaml)?parse(?:r)?error\b|\bjsondecodeerror\b'
+      - '\bexpected \d+ (?:fields|columns|values)\b|\b(?:too (?:many|few)|wrong number of|extra) (?:fields|columns|values)\b'
+      - '\b(?:unterminated|unclosed|unexpected end of) (?:string|quote|quoted field|file|input)\b'
+      - '\bunicodedecodeerror\b|\binvalid (?:utf-?8|byte sequence|encoding)\b'
+      - '\w*null_(?:rate|ratio|pct|percentage)\w*|\w*(?:invalid|rejected|quarantined)_(?:rows?|records?)\w*'
+    explained_by: {validation_changed: 1.0, guard_removed: 0.9, field_type_changed: 0.7, field_removed: 0.8, field_renamed: 0.85, join_changed: 0.7, sql_logic_changed: 0.65, code_logic_changed: 0.5, version_changed: 0.4, endpoint_changed: 0.5}
+    needs: a profile of the source file or table before and after onset
+  - id: data_volume_anomaly
+    title: Data volume or freshness is abnormal
+    class: data_quality_or_unexpected_source_data
+    intrinsic: 0.6
+    patterns:
+      - '\brow[_ ]?count\b.{0,60}\b(?:drop|below|deviat|low|zero|anomal|mismatch|decreas|fell)\w*'
+      - '\b(?:freshness|staleness|stale data)\b'
+      - '\b(?:incomplete|partial) (?:load|extract|file|data|partition)\b'
+      - '\b(?:volume|completeness)\b.{0,30}\b(?:drop|anomal|below|check)\w*'
+      - '\w*(?:row|record)s?_(?:count|loaded|written|ingested)\w*|\w*freshness\w*|\w*completeness\w*'
+    explained_by: {filter_changed: 1.0, sql_logic_changed: 0.85, join_changed: 0.9, schedule_changed: 0.8, endpoint_changed: 0.7, retention_changed: 0.8, disabled: 0.8, validation_changed: 0.7, code_logic_changed: 0.55, permission_removed: 0.4}
+    needs: source row counts and extract timing
+
+  # ------------------------------------------------------------ application code
+  - id: dependency_incompatible
+    title: Library or framework version is incompatible
+    class: framework_or_application_code_defect
+    intrinsic: 0.58
+    patterns:
+      - '\b(?:modulenotfounderror|importerror|nosuchmethoderror|noclassdeffounderror|classnotfoundexception|abstractmethoderror)\b'
+      - '\bcannot import name\b'
+      - '\bunexpected keyword argument\b'
+      - '\bhas no attribute\b'
+      - '\b(?:version|dependency) (?:conflict|mismatch)\b'
+      - '\bunsupported (?:class file|python|runtime)\b'
+    explained_by: {version_changed: 1.0, code_logic_changed: 0.75, config_value_changed: 0.4}
+    needs: dependency lock file changes and build manifest
+  - id: unhandled_exception
+    title: Application code raised an unhandled exception
+    class: framework_or_application_code_defect
+    intrinsic: 0.46
+    patterns:
+      - '\bnullpointerexception\b'
+      - '\b(?:attributeerror|typeerror|indexerror|nameerror|unboundlocalerror|recursionerror|assertionerror|runtimeerror|illegalstateexception|illegalargumentexception|indexoutofboundsexception|classcastexception|concurrentmodificationexception|stackoverflowerror)\b'
+      - '\b(?:undefined|null) is not (?:a function|an object)\b'
+      - '\bcannot read propert(?:y|ies) of (?:undefined|null)\b'
+      - '\bunhandled (?:exception|error|rejection)\b'
+      - '\bpanic:|\bsegmentation fault\b|\bsegfault\b'
+      - '\btraceback \(most recent call last\)'
+      - '\binternal server error\b'
+    explained_by: {code_logic_changed: 0.95, guard_removed: 1.0, version_changed: 0.85, field_removed: 0.5, enabled: 0.8, config_value_changed: 0.4}
+    needs: stack trace and the release that contains the failing line
+  - id: lock_contention
+    title: Lock contention or deadlock
+    class: framework_or_application_code_defect
+    intrinsic: 0.5
+    patterns:
+      - '\bdeadlock\b'
+      - '\block (?:wait )?time(?:out|d out)\b'
+      - '\bcould not obtain lock\b'
+      - '\bcould not serialize access\b'
+      - '\b(?:concurrent update|transaction)\b.{0,40}\b(?:aborted|conflict)\b'
+    explained_by: {table_locked: 1.0, limit_raised.load: 0.95, code_logic_changed: 0.8, sql_logic_changed: 0.7, schedule_changed: 0.8, index_removed: 0.9}
+    needs: lock graph and concurrent job schedule

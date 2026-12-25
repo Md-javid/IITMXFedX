@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from src.agent.llm_client import ScriptedMockLLMClient
 from src.agent.packager import ApprovalGateManager
 from src.config import load_config
@@ -16,6 +18,8 @@ from src.schemas.enums import (
     HumanDecisionAction,
     Severity,
 )
+
+from src.service.gate import AlreadyDecided
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = REPO_ROOT / "config" / "agent_config.yaml"
@@ -60,10 +64,12 @@ def _assert_common_invariants(result, expected_level: int):
     ):
         assert Path(pkg.artifact_paths[key]).exists()
 
-    # Usage declaration tracks exact telemetry & reproducibility metadata
-    assert usage.total_llm_calls >= 3
+    # The usage declaration reports what was really used: these runs call no language model.
+    assert usage.total_llm_calls == 0
+    assert usage.total_tokens == 0
+    assert usage.token_accounting == "not_applicable_no_llm"
+    assert usage.total_reasoning_engine_calls >= 3
     assert usage.total_tool_calls >= 1
-    assert usage.total_tokens > 0
     assert len(usage.prompt_versions) == 4
     assert len(trace.investigation_steps) >= 1
 
@@ -177,42 +183,29 @@ def test_level_1_mode_omits_remediation_and_still_halts(tmp_path: Path):
     _assert_common_invariants(res, expected_level=1)
 
 
-def test_human_approval_gate_state_transitions_never_execute(tmp_path: Path):
-    cfg = load_config(CONFIG_PATH)
-    orch = IncidentOrchestrator(cfg)
-    res = orch.run_scenario(
-        SCENARIOS_DIR / "scenario_02_iam_permission_gcp", level=2, output_dir=tmp_path
-    )
+@pytest.mark.parametrize(
+    ("decision", "status"),
+    [
+        (HumanDecisionAction.SEND_BACK, ApprovalStatus.SENT_BACK),
+        (HumanDecisionAction.REJECT, ApprovalStatus.REJECTED),
+        (HumanDecisionAction.APPROVE, ApprovalStatus.APPROVED),
+    ],
+)
+def test_human_approval_gate_records_each_decision_once_and_never_executes(tmp_path: Path, decision, status):
+    orch = IncidentOrchestrator(load_config(CONFIG_PATH))
+    res = orch.run_scenario(SCENARIOS_DIR / "scenario_02_iam_permission_gcp", level=2, output_dir=tmp_path)
     pkg_path = Path(res.package.artifact_paths["approval_package_json"])
 
-    # SEND_BACK -> REJECT -> APPROVE all supported, never setting execution_performed=True
-    sent_back = ApprovalGateManager.record_human_decision(
-        pkg_path,
-        decision=HumanDecisionAction.SEND_BACK,
-        reviewer="lead-sre",
-        comments="Verify dataset-level binding scope.",
-    )
-    assert sent_back.status == ApprovalStatus.SENT_BACK
-    assert sent_back.human_decision.execution_performed is False
+    decided = ApprovalGateManager.record_human_decision(pkg_path, decision=decision, reviewer="lead-sre", comments="Checked the binding scope.")
+    assert decided.status == status
+    assert decided.auto_executed is False
+    assert decided.human_decision.execution_performed is False
+    assert decided.human_decision.package_digest == res.package.content_digest
 
-    rejected = ApprovalGateManager.record_human_decision(
-        pkg_path,
-        decision=HumanDecisionAction.REJECT,
-        reviewer="sec-reviewer",
-        comments="Hold pending change freeze.",
-    )
-    assert rejected.status == ApprovalStatus.REJECTED
-    assert rejected.human_decision.execution_performed is False
-
-    approved = ApprovalGateManager.record_human_decision(
-        pkg_path,
-        decision=HumanDecisionAction.APPROVE,
-        reviewer="incident-commander",
-        comments="Approved for manual Terraform PR apply.",
-    )
-    assert approved.status == ApprovalStatus.APPROVED
-    assert approved.auto_executed is False
-    assert approved.human_decision.execution_performed is False
+    # A decision is final for this revision, whatever the second one says.
+    for second in HumanDecisionAction:
+        with pytest.raises(AlreadyDecided):
+            ApprovalGateManager.record_human_decision(pkg_path, decision=second, reviewer="someone-else", comments="Changed my mind.")
 
 
 def test_generalizability_on_unseen_api_rate_limit_incident(tmp_path: Path):

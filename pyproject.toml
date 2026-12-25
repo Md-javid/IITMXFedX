@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "incident-intelligence-agent"
-version = "1.0.0"
-description = "Autonomous Read-Only Incident Intelligence Agentic Framework with Mandatory Human Approval Gate (IITM FedEx SMART Center Hackathon)"
+version = "2.0.0"
+description = "Read-only incident investigation, root cause diagnosis and remediation proposals with a mandatory human approval gate"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -33,6 +33,10 @@ incident-agent = "src.main:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["src*"]
+
+[tool.setuptools.package-data]
+"src.knowledge" = ["*.yaml"]
+"src.web" = ["static/*.html"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -17,7 +17,7 @@ class FrameworkConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = "incident-intelligence-agent"
-    version: str = "1.0.0"
+    version: str = "2.0.0"
     strict_read_only: Literal[True] = True
     mandatory_human_approval_gate: Literal[True] = True
     allow_auto_execution: Literal[False] = False
@@ -31,12 +31,13 @@ class LLMConfig(BaseModel):
     ] = "local_analytical"
     model_name: str = "local-analytical-v1"
     model_version: str = "2026.12-deterministic"
-    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    temperature: float | None = Field(default=0.0, ge=0.0, le=2.0, description="Null omits it, for models that reject the parameter")
     seed: int = 42
     max_output_tokens: int = Field(default=2048, ge=128)
     timeout_seconds: int = Field(default=60, ge=5)
     max_retries: int = Field(default=2, ge=0)
     base_url: str | None = None
+    reasoning_effort: str | None = Field(default=None, description="Sent to OpenAI-compatible providers when set, for example none, low or high")
 
 
 class InvestigationConfig(BaseModel):
@@ -199,9 +200,12 @@ def load_config(config_path: str | Path | None = None) -> AgentConfig:
     env_base_url = os.getenv("LLM_BASE_URL")
     if env_base_url:
         cfg.llm.base_url = env_base_url
+    env_effort = os.getenv("LLM_REASONING_EFFORT")
+    if env_effort:
+        cfg.llm.reasoning_effort = env_effort
     env_temp = os.getenv("LLM_TEMPERATURE")
     if env_temp:
-        cfg.llm.temperature = float(env_temp)
+        cfg.llm.temperature = None if env_temp.strip().lower() in {"none", "null", "unset"} else float(env_temp)
     env_seed = os.getenv("LLM_SEED")
     if env_seed:
         cfg.llm.seed = int(env_seed)
@@ -215,4 +219,5 @@ def load_config(config_path: str | Path | None = None) -> AgentConfig:
     if env_output:
         cfg.output.directory = env_output
 
-    return cfg
+    # Overrides are validated like the file itself, so a mistyped provider fails at start-up.
+    return AgentConfig.model_validate(cfg.model_dump())

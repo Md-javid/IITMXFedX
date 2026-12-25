@@ -1,0 +1,389 @@
+# Response knowledge, one entry per failure mechanism in mechanisms.yaml.
+#
+# Reversing the responsible change is planned in src/remediation/fixes.py from observed values. This file holds what
+# does not depend on the change: how to limit harm meanwhile, what to do when no change is responsible, and how to stop
+# it happening again. Add an entry here when you add a mechanism.
+#
+#   contain    optional step that limits harm before the fix. Omitted where the failure already stops bad output.
+#   resolve    the fix when the condition itself is the cause and no change needs reversing
+#   prevent    follow-up that would have caught or avoided this
+#   no_action  what happens if nobody acts
+#   watch      side effect to look for while making the change
+#   backfill   true when data is missing or wrong and the affected window must be reprocessed
+#
+# Names in braces are filled from evidence: {service} {fault} {upstream} {component} {onset}
+version: 1.0.0
+
+default:
+  resolve:
+    title: Hold changes until the owner of {fault} confirms the cause
+    description: No known response matches this failure. The owner of {fault} should review the cited evidence and choose the fix.
+  prevent:
+    title: Add this failure to the knowledge catalogue
+    description: Record the error pattern, its cause and the response that worked, so the next occurrence is recognised.
+  no_action: "'{service}' keeps failing in the same way."
+  watch: Any new error type in {fault} after the change.
+
+playbooks:
+  permission_denied:
+    resolve:
+      title: Compare the identity's current roles with the last working set
+      description: Export the IAM policy for {fault} and restore only the role that the failing call needs, on the narrowest resource.
+    prevent:
+      title: Check access changes against live usage
+      description: Before a role is removed, compare it with the last 90 days of use in IAM Recommender, and alert on the first permission error from a production identity.
+    no_action: "Every call that needs the missing permission keeps failing, and '{service}' stays down or falls further behind."
+    watch: Access wider than the failing call needs.
+    backfill: true
+  authentication_failed:
+    resolve:
+      title: Issue a valid credential for {fault}
+      description: Create a new secret version, point {fault} at it, and confirm sign-in before retiring the old version.
+    prevent:
+      title: Overlap credentials during rotation
+      description: Keep the old credential valid until every consumer has used the new one, and alert before a credential expires.
+    no_action: "'{fault}' cannot sign in, and repeated attempts may lock the account."
+    watch: Other services that use the same credential.
+  connection_failed:
+    resolve:
+      title: Test the network path from {fault} to its target
+      description: Run a connectivity test from the workload's network to the target address and port, then correct the first hop that blocks it.
+    prevent:
+      title: Test connectivity as part of network changes
+      description: Run connectivity tests for the known service paths before and after each firewall, route or endpoint change.
+    no_action: "'{fault}' stays cut off from its dependency."
+    watch: Traffic newly allowed that was not needed before.
+  dns_resolution_failure:
+    resolve:
+      title: Correct the DNS record or the configured host name
+      description: Resolve the name from inside the workload's network. Fix the record if the name is right, or the configuration if it is not.
+    prevent:
+      title: Resolve configured host names before release
+      description: Add a pre-release check that resolves every configured host name from the target network.
+    no_action: "'{fault}' cannot reach its dependency at all."
+    watch: Cached negative DNS answers, which can delay recovery by the record's time to live.
+  tls_certificate_expiry:
+    resolve:
+      title: Renew the expired certificate
+      description: Issue a new certificate for {component}, install it on the endpoint and reload the listener. Do not turn off certificate checks in clients.
+    prevent:
+      title: Automate renewal and alert early
+      description: Move the certificate to managed renewal, and alert at 30, 14 and 3 days before expiry.
+    no_action: "Every client that checks certificates keeps refusing to connect."
+    watch: Clients that pin the old certificate or lack the new issuer.
+  missing_field:
+    contain:
+      title: Hold rejected records for replay
+      description: Send records that fail to parse to a dead-letter store so that nothing is lost while the contract is repaired.
+    resolve:
+      title: Restore the expected field or make its reader tolerant
+      description: Compare the current producer output with what {fault} reads, then restore the field or read the new name with a fallback.
+    prevent:
+      title: Block incompatible contract changes
+      description: Enforce backward compatibility in the schema registry and run consumer contract tests before a producer releases.
+    no_action: "Records without the expected field keep failing in '{fault}', and the backlog grows."
+    watch: Consumers that already moved to the new contract.
+    backfill: true
+  type_mismatch:
+    contain:
+      title: Hold rejected records for replay
+      description: Send records that fail type checks to a dead-letter store so that they can be reprocessed.
+    resolve:
+      title: Align the producer's type with the consumer
+      description: Restore the previous type at the producer, or convert explicitly in {fault} and send failures to quarantine.
+    prevent:
+      title: Block incompatible type changes
+      description: Enforce schema compatibility and add a type test on the consumer's input.
+    no_action: "Rows with the new type keep being rejected by '{fault}'."
+    watch: Values that convert without an error but change meaning, such as rounding or empty strings.
+    backfill: true
+  contract_incompatible:
+    contain:
+      title: Pause the incompatible producer version
+      description: Keep the previous producer version running until both sides agree on the contract.
+    resolve:
+      title: Restore a compatible contract
+      description: Publish a version that the current consumers can read, and move the breaking change to a new subject or major version.
+    prevent:
+      title: Enforce compatibility on publish
+      description: Set the registry to reject incompatible versions and require sign-off from the listed consumers.
+    no_action: "Producer and consumers stay out of step, and messages cannot be read."
+    watch: Consumers that already adopted the new version.
+    backfill: true
+  sql_arithmetic_error:
+    resolve:
+      title: Guard the failing expression
+      description: Find the input rows that break the calculation, and handle them explicitly in {fault}, for example with SAFE_DIVIDE.
+    prevent:
+      title: Test the edge case
+      description: Add a model test with zero, null and extreme inputs, and require it to pass before merge.
+    no_action: "The job keeps failing on the same rows, so its output table goes stale."
+    watch: Results that become null where a number is expected downstream.
+    backfill: true
+  sql_invalid_query:
+    resolve:
+      title: Correct the query to match its sources
+      description: Compare the names used in the query with the current source tables and correct the difference.
+    prevent:
+      title: Dry-run queries before merge
+      description: Run a BigQuery dry run for each changed query against the production schemas.
+    no_action: "The query fails every time it runs, and its output goes stale."
+    watch: Other queries that read the same sources.
+    backfill: true
+  sql_duplicate_match:
+    contain:
+      title: Hold publication of the affected output
+      description: Keep the last good version of the output available to readers until duplicates are removed.
+    resolve:
+      title: Remove duplicate keys before the join
+      description: Reduce the source to one row per key, and confirm the key is unique before merging.
+    prevent:
+      title: Test key uniqueness
+      description: Add a uniqueness test on the join key of both inputs and fail the run when it does not hold.
+    no_action: "The merge keeps failing, or duplicated rows inflate every downstream total."
+    watch: Legitimate repeated keys that deduplication could remove.
+    backfill: true
+  query_resources_exceeded:
+    resolve:
+      title: Reduce the data that the query processes
+      description: Restore partition filters, reduce the join's fan-out, and split the largest stage.
+    prevent:
+      title: Limit query cost before merge
+      description: Fail review when a dry run scans far more than the current version of the query.
+    no_action: "The query keeps failing and uses capacity that other jobs need."
+    watch: Higher query cost while the affected window is reprocessed.
+    backfill: true
+  out_of_memory:
+    resolve:
+      title: Give {fault} enough memory for its measured peak
+      description: Set the limit above the observed peak with headroom, and investigate growth if usage keeps rising.
+    prevent:
+      title: Size limits from measured usage
+      description: Require the 30-day memory peak in reviews that change limits, and alert at 85 percent of the limit.
+    no_action: "'{fault}' keeps being killed and restarted, and drops the work in progress each time."
+    watch: Node capacity, since a higher limit can prevent pods from being scheduled.
+  pool_exhausted:
+    contain:
+      title: Shed low-priority load
+      description: Limit non-critical requests to {fault} so that critical ones get a connection.
+    resolve:
+      title: Match the pool to the load
+      description: Size the pool from peak concurrency, and look for connections that are not returned.
+    prevent:
+      title: Alert on pool saturation
+      description: Alert when active connections pass 80 percent of the pool, and load-test pool changes.
+    no_action: "Requests keep queuing for a connection and timing out."
+    watch: The database's own connection limit, which all replicas share.
+  storage_exhausted:
+    contain:
+      title: Extend the volume to restore writes
+      description: Add capacity to the volume used by {fault}. This stops the failure while the cause of the growth is corrected.
+    resolve:
+      title: Free space under the retention policy
+      description: Identify the largest consumers of space, confirm their retention rules, and archive what is past its limit.
+    prevent:
+      title: Alert on growth, not only on fullness
+      description: Alert when the volume is forecast to fill within 72 hours, and cap log volume per service.
+    no_action: "'{fault}' cannot write, so new data is lost and dependent services may fail."
+    watch: Files that are still needed for audit or recovery.
+  workload_not_starting:
+    contain:
+      title: Keep the last healthy version serving
+      description: Hold the rollout and send traffic to the last version that passed its health checks.
+    resolve:
+      title: Correct the start-up failure
+      description: Read the first error in the container's start-up log and correct the setting or file that it names.
+    prevent:
+      title: Gate rollouts on health checks
+      description: Use a canary with automatic hold when new instances do not become ready.
+    no_action: "New instances never become ready, and capacity shrinks as old ones stop."
+    watch: Schema or data changes that the previous version cannot read.
+  configuration_invalid:
+    resolve:
+      title: Supply the missing or invalid setting
+      description: Compare the running configuration of {fault} with the last working version and correct the setting named in the error.
+    prevent:
+      title: Validate configuration before release
+      description: Check required settings against a schema in the release pipeline, and fail fast at start-up with the setting's name.
+    no_action: "'{fault}' keeps failing at the point where it reads the setting."
+    watch: Other environments that use the same configuration file.
+  resource_missing:
+    resolve:
+      title: Restore the missing resource or correct the reference
+      description: Confirm whether the resource was moved, renamed or deleted, then restore it or update {fault} to the new location.
+    prevent:
+      title: Protect resources that are in use
+      description: Turn on deletion protection and check for recent readers before a resource is removed.
+    no_action: "'{fault}' keeps failing wherever it uses the missing resource."
+    watch: Data written elsewhere while the resource was missing.
+    backfill: true
+  size_limit_exceeded:
+    resolve:
+      title: Agree one size limit along the whole path
+      description: Compare the size of recent messages with the limit at the producer, the broker or gateway, and the consumer. Raise the lowest limit, or split the messages.
+    prevent:
+      title: Alert before messages reach the limit
+      description: Record the largest message size per day and alert at 80 percent of the limit. Check every limit on the path when one of them changes.
+    no_action: "Every message above the limit keeps being rejected, and its data is lost unless the producer keeps a copy."
+    watch: Memory use at the broker and the consumers, which grows with message size.
+    backfill: true
+  provider_withdrew:
+    contain:
+      title: Queue the affected requests
+      description: Hold requests to the provider in a queue so that none is lost, and stop retrying, because the provider will not accept them.
+    resolve:
+      title: Move the caller to the version that the provider supports
+      description: Read the provider's notice for the replacement named in the error, update {fault} to it, and test against the provider's sandbox before release.
+    prevent:
+      title: Track the support dates of external interfaces
+      description: Keep a list of external versions in use with their end dates, assign an owner, and alert on deprecation headers in responses.
+    no_action: "Every call fails until the caller changes. The provider will not bring the old version back."
+    watch: Differences in fields, limits or authentication between the old and the new version.
+    backfill: true
+  rate_limited:
+    contain:
+      title: Slow the caller and honour the retry delay
+      description: Lower the request rate of {fault} below the published limit, and retry with exponential backoff and jitter.
+    resolve:
+      title: Bring the request rate under the limit
+      description: Cap concurrency in {fault}, cache repeated lookups, and ask {upstream} for a higher quota if normal demand needs it.
+    prevent:
+      title: Budget the shared quota
+      description: Track use against the published limit, alert at 80 percent, and give each caller a share.
+    no_action: "Requests over the limit keep being refused, and unspaced retries use up more of the quota."
+    watch: Longer processing time while the request rate is lower.
+  upstream_failure:
+    contain:
+      title: Isolate the failing dependency
+      description: Open a circuit breaker in {service} for calls to {fault}, and serve cached or reduced results where that is acceptable.
+    resolve:
+      title: Escalate to the owner of the failing dependency
+      description: Send the cited errors and onset time to the owner of {upstream}. A change in {service} cannot repair the dependency.
+    prevent:
+      title: Limit the effect of upstream failures
+      description: Add timeouts, a circuit breaker and a tested fallback for this dependency.
+    no_action: "'{service}' fails for as long as its dependency does."
+    watch: Stale data being served as if it were current.
+  api_contract_rejected:
+    resolve:
+      title: Send requests in the format that the API accepts
+      description: Compare a rejected request with the API's current specification and correct the difference in {fault}.
+    prevent:
+      title: Test against the provider's contract
+      description: Run contract tests against the provider's sandbox, and subscribe to its deprecation notices.
+    no_action: "The API keeps rejecting every affected request. Retrying does not help."
+    watch: Requests that the previous format handled differently.
+  deadline_exceeded:
+    resolve:
+      title: Find the slowest hop and correct it
+      description: Compare latency by hop before and after the onset, and correct the slowest one. Raise a timeout only if the work legitimately takes longer.
+    prevent:
+      title: Set timeouts from measured latency
+      description: Keep timeouts above the 99th percentile latency, and alert on latency before the timeout is reached.
+    no_action: "Calls keep timing out, and retries add load to a dependency that is already slow."
+    watch: Requests that pile up while waiting longer.
+  platform_quota:
+    contain:
+      title: Defer work that is not urgent
+      description: Pause ad hoc and backfill jobs that share the quota so that scheduled production work can finish.
+    resolve:
+      title: Request more quota and spread the load
+      description: Request an increase for {component} with the usage history attached, and stagger jobs that start together.
+    prevent:
+      title: Alert before the quota is reached
+      description: Alert at 80 percent of the quota, and set per-project or per-user limits for ad hoc work.
+    no_action: "Jobs keep being refused until the quota resets."
+    watch: Cost, since a higher quota allows higher spend.
+    backfill: true
+  platform_unavailable:
+    contain:
+      title: Hold and queue work for the degraded service
+      description: Pause retries against {component}, keep incoming work in a durable queue, and tell consumers that data will be late.
+    resolve:
+      title: Wait for recovery, then replay
+      description: Follow the provider's status page and open a support case with the cited errors. No change to {service} will repair the platform.
+    prevent:
+      title: Plan for a regional outage
+      description: Agree how long {service} may be unavailable, and test failover or delayed processing against that target.
+    no_action: "'{service}' stays impaired until the provider recovers. Aggressive retries can delay that."
+    watch: A burst of queued work when the service returns.
+    backfill: true
+  upstream_data_missing:
+    contain:
+      title: Mark the output as late
+      description: Tell the consumers of {service} that data is late, and stop dependent jobs from publishing partial results.
+    resolve:
+      title: Locate the missing input and rerun
+      description: Ask the owner of the upstream feed whether the data was produced, delayed or moved. Rerun {fault} once it has arrived.
+    prevent:
+      title: Wait for data, not for the clock
+      description: Start the job when its input arrives, using a sensor with a deadline, and alert on lateness.
+    no_action: "Downstream reports stay empty or stale."
+    watch: A rerun that overlaps the next scheduled run.
+    backfill: true
+  orchestration_failure:
+    resolve:
+      title: Restore the scheduler or worker, then clear the failed tasks
+      description: Correct the worker or scheduler fault shown in the logs, confirm that the tasks can run twice safely, then clear them.
+    prevent:
+      title: Monitor the scheduler itself
+      description: Alert on scheduler heartbeat, queue age and zombie tasks, apart from job failures.
+    no_action: "Scheduled runs keep failing or do not start, and the backlog grows."
+    watch: Many tasks starting at once after recovery.
+    backfill: true
+  data_unexpected_values:
+    contain:
+      title: Quarantine the affected records
+      description: Send records that fail validation to a quarantine table and continue with the valid ones, so that good data still flows.
+    resolve:
+      title: Have the source corrected, then reprocess
+      description: Send examples of the bad records to the source's owner and agree on a corrected delivery. Do not relax validation to let them through.
+    prevent:
+      title: Check data at the point of entry
+      description: Add null, range and format checks on the incoming feed, with limits agreed with the source's owner.
+    no_action: "Bad records keep blocking the load or reach downstream reports."
+    watch: Quarantined records that are never reviewed.
+    backfill: true
+  data_volume_anomaly:
+    contain:
+      title: Hold publication of the affected output
+      description: Keep the last good version available to readers until row counts are explained.
+    resolve:
+      title: Reconcile row counts with the source
+      description: Compare counts at the source, on arrival and after each transformation to find where they diverge.
+    prevent:
+      title: Alert on volume and freshness
+      description: Compare each run's row count with the same weekday's recent range, and block publication outside it.
+    no_action: "Reports keep showing incomplete or inflated totals as if they were correct."
+    watch: Genuine changes in demand that look like data loss.
+    backfill: true
+  dependency_incompatible:
+    resolve:
+      title: Pin the library to a compatible version
+      description: Set the version that {fault} was tested with, and rebuild from a clean environment.
+    prevent:
+      title: Lock and test dependency upgrades
+      description: Commit a lock file, and run the full test suite on each upgrade before release.
+    no_action: "'{fault}' fails whenever it uses the changed interface."
+    watch: Security fixes that the older version lacks.
+  unhandled_exception:
+    resolve:
+      title: Correct the failing code path
+      description: Reproduce the exception from the cited stack trace, handle the input that triggers it, and add a test.
+    prevent:
+      title: Cover the failing input with a test
+      description: Add a regression test with the input that failed, and release through a canary.
+    no_action: "'{fault}' keeps failing for every request that reaches this code path."
+    watch: Errors that are hidden instead of handled.
+  lock_contention:
+    contain:
+      title: Pause the lower-priority job
+      description: Stagger the jobs that compete for the same rows so that the critical one can finish.
+    resolve:
+      title: Shorten and order the competing transactions
+      description: Take locks in the same order everywhere, keep transactions short, and retry deadlock victims with backoff.
+    prevent:
+      title: Alert on lock wait time
+      description: Alert when lock waits exceed their usual range, and review concurrent writers before changing schedules.
+    no_action: "Transactions keep blocking or cancelling one another."
+    watch: Partial work left by cancelled transactions.

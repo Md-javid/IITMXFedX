@@ -1,0 +1,223 @@
+{
+  "run_id": "run-ebf26fb7",
+  "incident_id": "INC-2026-0404",
+  "started_at": "2026-12-25T10:30:03.468313+00:00",
+  "completed_at": "2026-12-25T10:30:04.009033+00:00",
+  "status": "PENDING_HUMAN_APPROVAL",
+  "stage_events": [
+    {
+      "stage": "stage_1_detect",
+      "timestamp": "2026-12-25T10:30:03.484810+00:00",
+      "summary": "Classified the alert as false alarm, class false_alarm_or_transient_noise, severity NONE.",
+      "details": {
+        "signal_id": "INC-2026-0404",
+        "classification": "FALSE_ALARM",
+        "is_true_incident": false,
+        "failure_domain": "false_alarm_or_transient_noise",
+        "secondary_domains": [],
+        "severity": "NONE",
+        "rationale": "Signal exhibits strong transient/self-resolved indicators without active error markers; tentatively classified as FALSE_ALARM pending read-only verification of metrics recovery, logs, and recent changes.",
+        "initial_confidence": 0.72,
+        "indicators_observed": [
+          "Signal payload indicates auto-resolution or recovery.",
+          "Current metric value (145.0) is already at or below threshold (500.0).",
+          "Short anomaly duration (75s) suggests possible transient spike.",
+          "Observed error_rate is 0.0%.",
+          "Alert metadata contains transient/noise descriptors."
+        ],
+        "recommended_first_checks": [
+          "metrics_tool",
+          "logs_tool",
+          "incident_history_tool",
+          "cloud_config_tool"
+        ]
+      }
+    },
+    {
+      "stage": "stage_2_investigate",
+      "timestamp": "2026-12-25T10:30:03.860272+00:00",
+      "summary": "Made 3 read-only check(s): logs_tool, metrics_tool, incident_history_tool. Stopped because converged cause established.",
+      "details": {
+        "stop_reason": "converged_cause_established",
+        "converged": true,
+        "missing_sources": [],
+        "conflicting_signals": false
+      }
+    },
+    {
+      "stage": "stage_3_diagnose",
+      "timestamp": "2026-12-25T10:30:03.884487+00:00",
+      "summary": "False alarm. The alert on 'parcel-tracking-api' was a brief change that recovered on its own. http_request_duration_p99_ms peaked at 680 and returned to 145. No errors were logged. Confidence 0.86.",
+      "details": {
+        "status": "false_alarm",
+        "failure_domain": "false_alarm_or_transient_noise",
+        "root_cause_evidence_ids": [
+          "EV-002"
+        ],
+        "citation_verification": {
+          "total_citations_checked": 4,
+          "valid_citations": 4,
+          "invalid_citations_removed": [],
+          "unverified_claims_flagged": [],
+          "all_claims_cited": true,
+          "quotes_checked": 1,
+          "quotes_verified": 1,
+          "unsupported_terms": []
+        },
+        "candidates": [],
+        "model_review": null
+      }
+    },
+    {
+      "stage": "stage_4_recommend",
+      "timestamp": "2026-12-25T10:30:03.914013+00:00",
+      "summary": "No fix is needed, because the service recovered on its own. Consider requiring the alert condition to last longer before it pages someone. Risk low. 1 step(s) proposed, none executed.",
+      "details": {
+        "strategy": "tune_alert",
+        "options": [
+          "Lengthen the alert's hold time",
+          "Leave the alert as it is"
+        ],
+        "policy_findings": []
+      }
+    },
+    {
+      "stage": "stage_5_package_and_halt",
+      "timestamp": "2026-12-25T10:30:04.005035+00:00",
+      "summary": "Built package PKG-INC-2026-0404-run-ebf26fb7, revision 1, and stopped at PENDING_HUMAN_APPROVAL. Nothing was executed.",
+      "details": {
+        "content_digest": "e50e739176c349a5c05b7d9d92d6d3c27c1416df0e1b4bab01797af333ae9bb9",
+        "artifacts": {
+          "run_dir": "submission/incidents/INC-2026-0404_run-ebf26fb7",
+          "approval_package_json": "submission/incidents/INC-2026-0404_run-ebf26fb7/approval_package.json",
+          "incident_report_md": "submission/incidents/INC-2026-0404_run-ebf26fb7/incident_report.md",
+          "incident_report_html": "submission/incidents/INC-2026-0404_run-ebf26fb7/incident_report.html",
+          "trace_json": "submission/incidents/INC-2026-0404_run-ebf26fb7/trace.json",
+          "trace_log": "submission/incidents/INC-2026-0404_run-ebf26fb7/trace.log",
+          "usage_declaration_json": "submission/incidents/INC-2026-0404_run-ebf26fb7/usage_declaration.json"
+        }
+      }
+    }
+  ],
+  "investigation_steps": [
+    {
+      "step_number": 1,
+      "thought": "What is failing? Reading the errors logged by 'parcel-tracking-api'.",
+      "selected_tool": "logs_tool",
+      "tool_params": {
+        "service": "parcel-tracking-api",
+        "limit": 50
+      },
+      "evidence_ids_collected": [
+        "EV-001"
+      ],
+      "masked_snippet": "EV-001: Retrieved 3 of 3 log entries (0 ERROR/FATAL, 0 WARN) from api_gateway.jsonl.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.68,
+          "new_confidence": 0.68,
+          "new_status": "INVESTIGATING",
+          "reason": "",
+          "cited_evidence_ids": []
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 211.24,
+      "timestamp": "2026-12-25T10:30:03.706701+00:00"
+    },
+    {
+      "step_number": 2,
+      "thought": "When did it start, and is it still happening? Reading metrics to fix the onset time.",
+      "selected_tool": "metrics_tool",
+      "tool_params": {
+        "service": "parcel-tracking-api"
+      },
+      "evidence_ids_collected": [
+        "EV-002"
+      ],
+      "masked_snippet": "EV-002: Analyzed 2 metric series (0 sustained breach, 1 recovered/transient).",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.68,
+          "new_confidence": 0.86,
+          "new_status": "SUPPORTED",
+          "reason": "http_request_duration_p99_ms returned to its normal range and stayed there. No error or fatal log entries were found in the window.",
+          "cited_evidence_ids": [
+            "EV-002"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.35,
+          "new_confidence": 0.05,
+          "new_status": "REFUTED",
+          "reason": "The alert recovered without errors, so there is no failure to explain.",
+          "cited_evidence_ids": [
+            "EV-002"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 39.2,
+      "timestamp": "2026-12-25T10:30:03.746237+00:00"
+    },
+    {
+      "step_number": 3,
+      "thought": "Has this happened before? Past incidents inform the reviewer but are not treated as proof.",
+      "selected_tool": "incident_history_tool",
+      "tool_params": {
+        "terms": "parcel-tracking-api Brief p99 Latency Spike on parcel-tracking-api (Auto-Resolved) ",
+        "limit": 5
+      },
+      "evidence_ids_collected": [
+        "EV-003"
+      ],
+      "masked_snippet": "EV-003: Retrieved 1 relevant historical incident record(s).",
+      "hypothesis_updates": [],
+      "decision": "CONVERGED_STOP",
+      "latency_ms": 112.2,
+      "timestamp": "2026-12-25T10:30:03.857751+00:00"
+    }
+  ],
+  "security_events": [],
+  "evidence_summaries": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T06:00:00Z",
+      "summary": "Retrieved 3 of 3 log entries (0 ERROR/FATAL, 0 WARN) from api_gateway.jsonl.",
+      "snippet": "[2026-12-16T06:00:00Z] [INFO] [parcel-tracking-api] Scheduled daily synthetic cache warmup started (batch=5000 keys)\n[2026-12-16T06:01:10Z] [INFO] [parcel-tracking-api] Redis edge cache warmed; p99 latency returned to 145ms, HTTP 5xx count = 0\n[2026-12-16T06:02:30Z] [INFO] [parcel-tracking-api] Health check passed acro... [truncated]",
+      "content_sha256": "ce360f87e31d4d3239039baeb27b43b602dba84be2b1c881156223d144b75849",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "metrics_tool",
+      "source_system": "cloud_monitoring_sandbox",
+      "artifact_type": "metric_timeseries",
+      "timestamp": "2026-12-16T06:01:00Z",
+      "summary": "Analyzed 2 metric series (0 sustained breach, 1 recovered/transient).",
+      "snippet": "Metric http_request_duration_p99_ms (service=parcel-tracking-api, unit=ms): baseline=140.0, peak=680.0, latest=145.0, threshold=500.0, state=RECOVERED_TRANSIENT, breach_onset=2026-12-16T06:01:00Z, window=[2026-12-16T05:55:00Z .. 2026-12-16T06:05:00Z]. Single 75-second transient spike during daily synthetic warmup; full... [truncated]",
+      "content_sha256": "fdd7bf8d380a1e557187a6546b8d4ea04c430f50c11df84b90467896e101e41b",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "incident_history_tool",
+      "source_system": "incident_knowledge_base_sandbox",
+      "artifact_type": "historical_incidents",
+      "timestamp": "2026-11-28",
+      "summary": "Retrieved 1 relevant historical incident record(s).",
+      "snippet": "Past Incident INC-2026-0088 (2026-11-28): False alarm: 06:00 UTC synthetic cache warmup spike on parcel-tracking-api\n  domain=false_alarm_or_transient_noise | resolution_type=false_alarm | relevance=0.56\n  root_cause=Scheduled 06:00 UTC cache warmup creates a <90s transient p99 spike with zero HTTP 5xx errors.\n  valida... [truncated]",
+      "content_sha256": "1dc561450c6cf98693e2e6ad435ec0c57e0690bc03c2dd68c5b6c0c30480591a",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ]
+}

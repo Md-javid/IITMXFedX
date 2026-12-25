@@ -94,7 +94,7 @@
     .sec-num { font-size: 24px; font-weight: 300; color: var(--num-grey); }
     .sec-title { font-size: 21px; font-weight: 500; letter-spacing: -0.025em; margin: 0; }
 
-    /* 20-Bar Segmented Vermilion Meters */
+    /* Segmented meters */
     .meters-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
       gap: 24px; background: var(--surface); border: 1px solid var(--border);
@@ -241,8 +241,10 @@
         </div>
         <div class="pill-group">
           <button id="copyBriefBtn" class="btn" style="display:none" onclick="copySlackBrief()">Copy Slack Brief</button>
-          <a id="standaloneLink" href="#" target="_blank" class="btn btn-dark" style="display:none; text-decoration:none">Printable Technical Brief &#8599;</a>
+          <button id="standaloneLink" class="btn btn-dark" style="display:none" onclick="openReport()">Printable report &#8599;</button>
           <button class="btn" onclick="loadRuns()">Refresh</button>
+          <span class="small muted" id="whoami"></span>
+          <button id="signOutBtn" class="btn" style="display:none" onclick="signOut()">Sign out</button>
         </div>
       </div>
 
@@ -253,6 +255,16 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <!-- API key -->
+  <div id="keyModal" class="modal-backdrop">
+    <form class="modal" style="max-width:440px" onsubmit="event.preventDefault(); saveKey()">
+      <h3 style="margin:0 0 6px">Sign in</h3>
+      <label class="small muted" for="keyInput">API key. It is kept in this browser tab only.</label>
+      <input id="keyInput" class="input mono" type="password" autocomplete="off" style="margin:8px 0 12px" />
+      <button class="btn btn-accent" type="submit">Sign in</button>
+    </form>
   </div>
 
   <!-- Launch Investigation Modal -->
@@ -276,7 +288,7 @@
           <span class="small muted">Sample formats:</span>
           <button class="btn" onclick="loadAlertPreset('gcp')">GCP Cloud Monitoring</button>
           <button class="btn" onclick="loadAlertPreset('prom')">Prometheus</button>
-          <button class="btn" onclick="loadAlertPreset('novel')">Unseen TLS Expiry</button>
+          <button class="btn" onclick="loadAlertPreset('novel')">TLS Expiry</button>
         </div>
         <textarea id="customJsonInput" class="mono" rows="9" placeholder='{"title": "...", "service": "..."}'></textarea>
       </div>
@@ -331,6 +343,22 @@
   <script>
     let allRuns = [], scenarios = [], activeRunFolder = null, activeDetail = null, activeTab = 'diag', modalMode = 'scenario';
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const apiKey = { get: () => sessionStorage.getItem('incidentApiKey') || '', set: (v) => v ? sessionStorage.setItem('incidentApiKey', v) : sessionStorage.removeItem('incidentApiKey') };
+
+    // Every call goes through here: adds the key, asks for one when it is missing, and turns errors into messages.
+    async function api(path, options = {}) {
+      const headers = { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(apiKey.get() ? { Authorization: `Bearer ${apiKey.get()}` } : {}) };
+      const res = await fetch(path, { ...options, headers });
+      if (res.status === 401) { apiKey.set(''); openModal('keyModal'); throw new Error('Sign in with an API key.'); }
+      if (!res.ok) {
+        const detail = await res.json().then(d => d.detail).catch(() => '');
+        throw new Error(typeof detail === 'string' && detail ? detail : Array.isArray(detail) ? detail.map(d => d.msg).join('; ') : `Request failed (${res.status}).`);
+      }
+      return res;
+    }
+    const getJson = (path) => api(path).then(r => r.json());
+    const postJson = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) }).then(r => r.json());
+
     const openModal = (id) => document.getElementById(id).classList.add('open');
     const closeModal = (id) => document.getElementById(id).classList.remove('open');
 
@@ -350,7 +378,7 @@
 
     function citePills(ids) {
       if (!ids || !ids.length) return '<span class="muted small">None</span>';
-      return ids.map(id => `<button class="ev-pill" onclick="jumpToEvidence('${esc(id)}')">${esc(id)}</button>`).join(' ');
+      return ids.map(id => `<button class="ev-pill" data-ev="${esc(id)}" onclick="jumpToEvidence(this.dataset.ev)">${esc(id)}</button>`).join(' ');
     }
 
     function segMeterHtml(pct, valText, title, sub) {
@@ -388,7 +416,7 @@
       const citePct = cv.total_citations_checked ? Math.round((cv.valid_citations / cv.total_citations_checked) * 100) : 100;
       const srcs = [...new Set((pkg.evidence_catalog || []).map(e => e.source_system))];
       const leftItems = [
-        [Math.round(d.confidence_score * 100) + '%', `Calibrated diagnosis confidence (${d.epistemic_status.replaceAll('_',' ').toLowerCase()}) across ${srcs.length} source(s).`, srcs[0] ? `From ${srcs[0]}` : 'From Signal'],
+        [Math.round(d.confidence_score * 100) + '%', `Diagnosis confidence, a heuristic score (${d.epistemic_status.replaceAll('_',' ').toLowerCase()}) across ${srcs.length} source(s).`, srcs[0] ? `From ${srcs[0]}` : 'From Signal'],
         [citePct + '%', `${cv.valid_citations}/${cv.total_citations_checked} claims verified against retrieved EvidenceStore records.`, 'From Citation Verifier'],
         [`${sec.total_redactions} / ${sec.prompt_injections_detected}`, `${sec.total_redactions} sensitive tokens masked and ${sec.prompt_injections_detected} injection attempts neutralized.`, 'From Security Middleware'],
       ];
@@ -437,10 +465,21 @@
       </div>`;
     }
 
+    let me = null;
+    async function saveKey() {
+      apiKey.set(document.getElementById('keyInput').value.trim());
+      document.getElementById('keyInput').value = '';
+      try { await init(); closeModal('keyModal'); } catch (err) { showToast(err.message); }
+    }
+    function signOut() { apiKey.set(''); location.reload(); }
+
     async function init() {
       const health = await fetch('/api/health').then(r => r.json());
-      document.getElementById('healthProvider').textContent = `${health.llm_provider} / ${health.llm_model}`;
-      const scenRes = await fetch('/api/scenarios').then(r => r.json());
+      document.getElementById('healthProvider').textContent = health.llm_provider === 'local_analytical' ? 'Deterministic engine, no language model' : `${health.llm_provider} / ${health.llm_model}`;
+      me = await getJson('/v1/whoami');
+      document.getElementById('whoami').textContent = me.authentication === 'api_key' ? `${me.name} (${me.role})` : 'Local mode, names not verified';
+      document.getElementById('signOutBtn').style.display = me.authentication === 'api_key' ? 'inline-flex' : 'none';
+      const scenRes = await getJson('/api/scenarios');
       scenarios = scenRes.scenarios || [];
       const sel = document.getElementById('scenarioSelect');
       sel.innerHTML = scenarios.map(s => `<option value="${esc(s.scenario_name)}">${esc(s.scenario_name)} — ${esc(s.title)}</option>`).join('');
@@ -455,7 +494,7 @@
     }
 
     async function loadRuns(selectFolder = null) {
-      const res = await fetch('/api/runs').then(r => r.json());
+      const res = await getJson('/api/runs');
       allRuns = res.runs || [];
       renderRunList();
       const target = selectFolder || activeRunFolder || (allRuns[0] && allRuns[0].run_folder);
@@ -476,7 +515,7 @@
       const el = document.getElementById('runList');
       if (!filtered.length) { el.innerHTML = '<div class="muted small" style="padding:12px">No matching runs.</div>'; return; }
       el.innerHTML = filtered.map(r => `
-        <button class="run-item ${r.run_folder === activeRunFolder ? 'active' : ''}" onclick="selectRun('${esc(r.run_folder)}')">
+        <button class="run-item ${r.run_folder === activeRunFolder ? 'active' : ''}" data-run="${esc(r.run_folder)}" onclick="selectRun(this.dataset.run)">
           <div class="run-item-top">
             <span class="mono small" style="font-weight:700">${esc(r.incident_id)} <span class="muted">rev ${r.revision}</span></span>
             <span class="chip ${r.severity==='P1'?'c-orange':''}">${esc(r.severity)}</span>
@@ -492,15 +531,32 @@
 
     async function selectRun(folder) {
       activeRunFolder = folder; renderRunList();
-      activeDetail = await fetch(`/api/runs/${encodeURIComponent(folder)}`).then(r => r.json());
-      const link = document.getElementById('standaloneLink');
-      link.href = `/api/runs/${encodeURIComponent(folder)}/report.html`;
-      link.style.display = activeDetail.has_html_report ? 'inline-flex' : 'none';
+      activeDetail = await getJson(`/api/runs/${encodeURIComponent(folder)}`);
+      auditRows = null;
+      document.getElementById('standaloneLink').style.display = activeDetail.has_html_report ? 'inline-flex' : 'none';
       document.getElementById('copyBriefBtn').style.display = 'inline-flex';
       renderDetail();
+      if (activeTab === 'audit') loadAudit();
     }
 
-    function setTab(t) { activeTab = t; renderDetail(); }
+    function setTab(t) { activeTab = t; renderDetail(); if (t === 'audit' && !auditRows) loadAudit(); }
+
+    async function openReport() {
+      const tab = window.open('', '_blank');
+      try {
+        const html = await api(`/api/runs/${encodeURIComponent(activeRunFolder)}/report.html`).then(r => r.text());
+        tab.location = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      } catch (err) { tab?.close(); showToast(err.message); }
+    }
+
+    let auditRows = null, auditState = null;
+    async function loadAudit() {
+      try {
+        auditRows = (await getJson(`/v1/audit?limit=100&subject=${encodeURIComponent(activeDetail.package.package_id)}`)).records;
+        auditState = await fetch('/v1/audit/verify', { headers: apiKey.get() ? { Authorization: `Bearer ${apiKey.get()}` } : {} }).then(r => r.json());
+      } catch (err) { auditRows = []; auditState = { error: err.message }; }
+      if (activeTab === 'audit') renderDetail();
+    }
     function jumpToEvidence(evId) {
       activeTab = 'ev'; renderDetail();
       setTimeout(() => { const el = document.getElementById('ev-' + evId); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('highlight'); setTimeout(() => el.classList.remove('highlight'), 2200); } }, 40);
@@ -524,15 +580,44 @@
       const reviewer = document.getElementById('reviewerInput').value.trim();
       const comments = document.getElementById('commentsInput').value.trim();
       const rerun = document.getElementById('rerunCheckbox')?.checked || false;
-      if (!reviewer) { showToast('Enter reviewer name first.'); return; }
-      const res = await fetch(`/api/runs/${encodeURIComponent(activeRunFolder)}/decision`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, reviewer, comments, rerun_on_send_back: rerun })
-      });
-      const data = await res.json();
-      if (!res.ok) { showToast('Decision error.'); return; }
-      if (data.revised_run_folder) { showToast(`Recorded SEND_BACK & created ${data.revised_run_folder}`); await loadRuns(data.revised_run_folder); }
-      else { showToast(`Recorded ${decision} (execution_performed=False).`); await loadRuns(activeRunFolder); }
+      if (!reviewer) { showToast('Enter the reviewer name first.'); return; }
+      if (decision === 'SEND_BACK' && !comments) { showToast('Say what needs another look.'); return; }
+      try {
+        const data = await postJson(`/api/runs/${encodeURIComponent(activeRunFolder)}/decision`, {
+          decision, reviewer, comments, rerun_on_send_back: rerun, package_digest: activeDetail.package.content_digest || null
+        });
+        showToast(data.revised_run_folder ? 'Sent back. A new revision is ready for review.' : `Recorded ${decision}. Nothing was executed.`);
+        await loadRuns(data.revised_run_folder || activeRunFolder);
+      } catch (err) { showToast(err.message); }
+    }
+
+    function candidatesHtml(diag) {
+      const rows = (diag.cause_candidates || []).slice(0, 8).map(c => `<tr><td>${esc(c.description)}<div class="small muted">${esc((c.reasons || []).join(' '))}</div></td>${[c.timing, c.scope, c.mechanism].map(v => `<td class="mono small">${Number(v).toFixed(2)}</td>`).join('')}<td class="mono small"><strong>${Number(c.score).toFixed(2)}</strong></td><td><span class="chip ${c.verdict === 'leading' ? 'c-green' : ''}">${esc(c.verdict.replaceAll('_', ' '))}</span></td></tr>`).join('');
+      return rows ? `<div class="card"><h3 style="margin-top:0">How the candidate causes scored</h3><p class="small muted">Score = 0.25 × timing + 0.30 × scope + 0.45 × mechanism. It ranks candidates and is not a probability.</p><table><thead><tr><th>Candidate</th><th>Timing</th><th>Scope</th><th>Mechanism</th><th>Score</th><th>Verdict</th></tr></thead><tbody>${rows}</tbody></table></div>` : '';
+    }
+    function quotesHtml(diag) {
+      const rows = (diag.evidence_quotes || []).map(q => `<tr><td>${esc(q.claim)}</td><td class="mono small">${esc(q.quote)}</td><td>${citePills([q.evidence_id])}</td><td><span class="chip ${q.verified ? 'c-green' : 'c-orange'}">${q.verified ? 'found' : 'not found'}</span></td></tr>`).join('');
+      return rows ? `<div class="card"><h3 style="margin-top:0">Quotations checked against evidence</h3><table><thead><tr><th>Claim</th><th>Quotation</th><th>Evidence</th><th>Check</th></tr></thead><tbody>${rows}</tbody></table></div>` : '';
+    }
+    function modelReviewHtml(diag) {
+      const r = diag.model_review;
+      return r ? `<div class="card"><h3 style="margin-top:0">Language model review</h3><p>${esc(r.model)} ${r.agrees_with_engine ? 'agrees with' : 'differs from'} the evidence-based class. Its statement was ${r.accepted ? 'accepted' : 'not accepted'}.</p><p class="small muted">${esc(r.statement)}</p>${(r.notes || []).map(n => `<div class="small">${esc(n)}</div>`).join('')}</div>` : '';
+    }
+    function planExtrasHtml(rem) {
+      const impact = rem.impact ? `<div class="card"><h4 style="margin-top:0">Impact</h4><table><tbody><tr><th>Of the incident</th><td>${esc(rem.impact.current_impact)}</td></tr><tr><th>Of the change</th><td>${esc(rem.impact.change_impact)}</td></tr><tr><th>Of doing nothing</th><td>${esc(rem.impact.impact_of_no_action)}</td></tr></tbody></table></div>` : '';
+      const options = (rem.options || []).length ? `<div class="card"><h4 style="margin-top:0">Options considered</h4><table><thead><tr><th></th><th>Option</th><th>For</th><th>Against</th><th>Risk</th><th>Time to restore</th></tr></thead><tbody>${rem.options.map(o => `<tr><td class="mono">${esc(o.option_id)}</td><td><strong>${esc(o.title)}</strong> ${o.recommended ? '<span class="chip c-green">recommended</span>' : ''}<div class="small">${esc(o.approach)}</div></td><td class="small">${esc(o.advantages.join('; '))}</td><td class="small">${esc(o.disadvantages.join('; '))}</td><td class="mono small">${esc(o.risk)}</td><td class="small">${esc(o.time_to_restore)}</td></tr>`).join('')}</tbody></table></div>` : '';
+      return impact + options;
+    }
+    function validationHtml(rem) {
+      return [['pre_change', 'Before the change'], ['staging', 'In staging'], ['post_change', 'After the change']].map(([phase, title]) => {
+        const checks = (rem.validation_checks || []).filter(v => (v.phase || 'post_change') === phase);
+        return checks.length ? `<h4 style="margin:12px 0 4px">${title}</h4>${checks.map(v => `<div class="small" style="margin-bottom:8px"><strong>${esc(v.check_name)}.</strong> Expected: ${esc(v.expected_outcome)}<pre class="code mono">${esc(v.verification_query_or_command)}</pre></div>`).join('')}` : '';
+      }).join('');
+    }
+    function auditHtml() {
+      if (!auditRows) return '<div class="card"><p class="muted">Loading the audit log...</p></div>';
+      const state = auditState?.error ? `<p class="muted">${esc(auditState.error)}</p>` : `<p><span class="chip ${auditState.intact ? 'c-green' : 'c-orange'}">${auditState.intact ? 'CHAIN INTACT' : 'CHAIN BROKEN'}</span> <span class="small muted">${auditState.records} record(s) verified across the platform. Head <span class="mono">${esc((auditState.head || '').slice(0, 16))}</span></span></p>`;
+      return `<div class="card"><h3 style="margin-top:0">Audit log for this package</h3>${state}<table><thead><tr><th>#</th><th>When (UTC)</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead><tbody>${auditRows.map(r => `<tr><td class="mono small">${r.seq}</td><td class="mono small">${esc(r.at.slice(0, 19))}</td><td class="small">${esc(r.actor)}</td><td><span class="chip">${esc(r.action)}</span></td><td class="mono small" style="word-break:break-word">${esc(Object.entries(r.detail).filter(([, v]) => v !== '').map(([k, v]) => `${k}: ${String(v).slice(0, 90)}`).join(' | '))}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No records.</td></tr>'}</tbody></table></div>`;
     }
 
     function renderDetail() {
@@ -551,28 +636,48 @@
         const missingHtml = (diag.missing_evidence?.length || diag.unverified_claims?.length) ? `<div class="card card-alert"><div class="row-between"><h4 style="margin:0">Missing Telemetry &amp; Unverified Claims</h4><span class="chip c-orange">EPISTEMIC HUMILITY</span></div>${(diag.unverified_claims||[]).map(u=>`<div class="small">&bull; ${esc(u)}</div>`).join('')}${diag.missing_evidence?.length?`<table style="margin-top:8px"><thead><tr><th>Artifact Needed</th><th>Source</th><th>Why Needed</th><th>Impact</th></tr></thead><tbody>${diag.missing_evidence.map(g=>`<tr><td><strong>${esc(g.artifact_needed)}</strong></td><td class="mono small">${esc(g.source_system)}</td><td>${esc(g.why_needed)}</td><td>${esc(g.impact_on_confidence)}</td></tr>`).join('')}</tbody></table>`:''}</div>` : '';
         const altHtml = (diag.alternative_hypotheses || []).map(a => `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:var(--bg)"><div class="row-between"><strong>${esc(a.hypothesis_id)}</strong><span class="chip">${esc(a.status)}</span></div><div class="small" style="margin-bottom:4px">${esc(a.statement)}</div><div class="small muted">${esc(a.rationale)} &nbsp; ${citePills(a.evidence_ids)}</div></div>`).join('') || '<p class="muted small">None recorded.</p>';
         tabBody = `${radialHeroHtml(pkg)}
-          <div class="card"><div class="row-between"><h3 style="margin:0">Primary Root Cause</h3><div>${citePills(diag.root_cause_evidence_ids)}</div></div><p style="font-size:15px">${esc(diag.primary_root_cause)}</p><p class="small muted" style="margin:0"><strong>Calibration:</strong> ${esc(diag.confidence_rationale)}</p></div>
+          <div class="card"><div class="row-between"><h3 style="margin:0">Primary Root Cause</h3><div>${citePills(diag.root_cause_evidence_ids)}</div></div><p style="font-size:15px">${esc(diag.primary_root_cause)}</p><p class="small muted" style="margin:0"><strong>Why this confidence:</strong> ${esc(diag.confidence_rationale)}</p></div>
           ${missingHtml}
           <div class="card"><h3 style="margin-top:0">Incident Timeline</h3><table><thead><tr><th>Timestamp</th><th>Source</th><th>Type</th><th>Summary</th><th>Evidence</th></tr></thead><tbody>${timelineRows}</tbody></table></div>
-          <div class="card"><h3 style="margin-top:0">Alternative Hypotheses</h3>${altHtml}</div>`;
+          <div class="card"><h3 style="margin-top:0">Alternative Hypotheses</h3>${altHtml}</div>
+          ${candidatesHtml(diag)}${quotesHtml(diag)}${modelReviewHtml(diag)}`;
       } else if (activeTab === 'rem') {
         const rem = pkg.remediation;
         tabBody = !rem ? '<div class="card"><p class="muted">Level 1 run (Detection &amp; Diagnosis only).</p></div>' : `
           <div class="card"><div class="row-between"><h3 style="margin:0">Advisory Remediation Plan (Not Executed)</h3><div class="pill-group"><span class="chip c-orange">RISK: ${esc(rem.risk_assessment.overall_risk)}</span><span class="chip c-green">ADVISORY ONLY</span></div></div><p>${esc(rem.summary)}</p><div class="small">Citations: ${citePills(rem.evidence_ids)}</div></div>
-          ${(rem.steps||[]).map(st=>`<div class="card"><div class="row-between"><h4 style="margin:0">Step ${st.step_number} &middot; ${esc(st.title)}</h4><div class="pill-group"><span class="chip">${esc(st.action_type)}</span><span class="chip c-green">EXECUTED: FALSE</span></div></div><div class="small muted" style="margin:4px 0 8px">Target <span class="mono">${esc(st.target_component)}</span> &bull; Downtime: ${st.requires_downtime} &bull; Est: ${st.estimated_duration_minutes}m</div><div>${esc(st.description)}</div><pre class="code mono">${esc(st.proposed_patch_or_command)}</pre></div>`).join('')}
-          <div class="grid-2"><div class="card"><h4 style="margin-top:0">Blast Radius &amp; Risk</h4><p class="small"><strong>Affected:</strong> <span class="mono">${esc((rem.blast_radius.affected_services||[]).join(', '))}</span></p><p class="small"><strong>Downstream:</strong> <span class="mono">${esc((rem.blast_radius.downstream_consumers||[]).join(', ')||'None')}</span></p><p class="small"><strong>Scope:</strong> ${esc(rem.blast_radius.estimated_impact_scope)}</p><p class="small"><strong>Risks:</strong> ${esc((rem.risk_assessment.risk_factors||[]).join('; '))}</p><p class="small"><strong>Mitigations:</strong> ${esc((rem.risk_assessment.mitigations||[]).join('; '))}</p></div>
-          <div class="card"><h4 style="margin-top:0">Validation &amp; Rollback</h4>${(rem.validation_checks||[]).map(v=>`<div class="small" style="margin-bottom:6px"><strong>${esc(v.check_name)}:</strong> ${esc(v.expected_outcome)}</div>`).join('')}<h4 style="margin-top:12px">Rollback Plan</h4>${(rem.rollback_plan||[]).map(r=>`<div class="small" style="margin-bottom:6px"><strong>#${r.step_number}</strong> (${esc(r.trigger_condition)}): ${esc(r.description)}<pre class="code mono">${esc(r.proposed_command_or_patch)}</pre></div>`).join('')}</div></div>`;
+          ${planExtrasHtml(rem)}
+          ${(rem.steps||[]).map(st=>`<div class="card"><div class="row-between"><h4 style="margin:0">Step ${st.step_number} &middot; ${esc(st.title)}</h4><div class="pill-group"><span class="chip">${esc(st.action_type)}</span><span class="chip c-green">EXECUTED: FALSE</span></div></div><div class="small muted" style="margin:4px 0 8px">${esc((st.phase || 'fix').replaceAll('_', ' '))} &bull; ${esc(st.owner || 'owner to be named')} &bull; <span class="mono">${esc(st.target_component)}</span> &bull; about ${st.estimated_duration_minutes} min &bull; ${st.requires_downtime ? 'needs downtime' : 'no downtime'}</div><div>${esc(st.description)}</div><pre class="code mono">${esc(st.proposed_patch_or_command)}</pre></div>`).join('')}
+          <div class="grid-2"><div class="card"><h4 style="margin-top:0">Blast Radius &amp; Risk</h4><p class="small"><strong>Affected:</strong> <span class="mono">${esc((rem.blast_radius.affected_services||[]).join(', '))}</span></p><p class="small"><strong>Downstream:</strong> <span class="mono">${esc((rem.blast_radius.downstream_consumers||[]).join(', ')||'None')}</span></p><p class="small"><strong>Scope:</strong> ${esc(rem.blast_radius.estimated_impact_scope)}</p><p class="small"><strong>Risks:</strong> ${esc((rem.risk_assessment.risk_factors||[]).join('; '))}</p><p class="small"><strong>Mitigations:</strong> ${esc((rem.risk_assessment.mitigations||[]).join('; '))}</p><p class="small"><strong>Approvals needed:</strong> ${esc((rem.approvals_required||[]).join('; ') || 'None named')}</p>${(rem.policy_findings||[]).map(f=>`<p class="small"><span class="chip c-orange">${esc(f.rule)}</span> ${esc(f.location)}: ${esc(f.detail)} ${esc(f.action_taken)}.</p>`).join('')}</div>
+          <div class="card"><h4 style="margin-top:0">Validation</h4>${validationHtml(rem)}<h4 style="margin-top:12px">Rollback Plan</h4>${(rem.rollback_plan||[]).map(r=>`<div class="small" style="margin-bottom:6px"><strong>#${r.step_number}</strong> (${esc(r.trigger_condition)}): ${esc(r.description)}<pre class="code mono">${esc(r.proposed_command_or_patch)}</pre></div>`).join('')}</div></div>`;
       } else if (activeTab === 'trace') {
         tabBody = (trace.investigation_steps||[]).map(st=>`<div class="card"><div class="row-between"><h4 style="margin:0">Step ${st.step_number} &middot; <span class="mono">${esc(st.selected_tool)}</span></h4><div class="pill-group"><span class="chip">${esc(st.decision)}</span><span class="mono small muted">${st.latency_ms} ms</span></div></div><p class="small"><strong>Thought:</strong> ${esc(st.thought)}</p><p class="small"><strong>Evidence:</strong> ${citePills(st.evidence_ids_collected)} &mdash; <span class="muted">${esc(st.masked_snippet)}</span></p>${(st.hypothesis_updates||[]).map(u=>`<div class="small" style="margin-top:4px"><span class="mono">${esc(u.hypothesis_id)}</span> <span class="mono">${Number(u.previous_confidence).toFixed(2)} &#8594; ${Number(u.new_confidence).toFixed(2)}</span> <span class="chip">${esc(u.new_status)}</span> ${esc(u.reason)}</div>`).join('')}</div>`).join('');
       } else if (activeTab === 'ev') {
         const secRows = (sec.security_events||[]).map(e=>`<tr><td class="mono small">${esc(e.event_id)}</td><td><span class="chip c-orange">${esc(e.event_type)}</span></td><td class="mono small">${esc(e.tool_name)}</td><td class="mono small">${esc(e.evidence_id||'-')}</td><td class="small">${esc(e.description)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No security anomalies triggered.</td></tr>';
         tabBody = `<div class="card"><h3 style="margin-top:0">Security Guardrail Events</h3><table><thead><tr><th>ID</th><th>Type</th><th>Tool</th><th>Evidence</th><th>Description</th></tr></thead><tbody>${secRows}</tbody></table></div>` + (pkg.evidence_catalog||[]).map(ev=>`<div class="card ev-card" id="ev-${esc(ev.evidence_id)}"><div class="row-between"><div class="pill-group"><span class="chip c-purple">${esc(ev.evidence_id)}</span><span class="mono small">${esc(ev.source_system)}</span><span class="chip">${esc(ev.artifact_type)}</span></div><div class="pill-group">${ev.redaction_count?`<span class="chip c-orange">${ev.redaction_count} REDACTED</span>`:''}${ev.injection_detected?'<span class="chip c-orange">INJECTION BLOCKED</span>':'<span class="chip c-green">CLEAN</span>'}<span class="mono small muted">sha256:${esc(ev.content_sha256.slice(0,12))}</span></div></div><div class="small"><strong>${esc(ev.summary)}</strong></div><pre class="code mono">${esc(ev.snippet)}</pre></div>`).join('');
       } else if (activeTab === 'usage') {
-        const stRows = (usage.stage_telemetry||[]).map(s=>`<tr><td class="mono small">${esc(s.stage_name)}</td><td class="mono small">${s.llm_calls}</td><td class="mono small">${s.input_tokens}</td><td class="mono small">${s.output_tokens}</td><td class="mono small">${s.total_tokens}</td><td class="mono small">${s.tool_calls}</td><td class="mono small">${s.latency_ms} ms</td></tr>`).join('');
-        tabBody = `<div class="card"><h3 style="margin-top:0">Usage Declaration &amp; Reproducibility</h3><p class="mono small muted">Provider: ${esc(usage.model_provider)} &bull; Model: ${esc(usage.model_name)} (${esc(usage.model_version)}) &bull; Seed: ${usage.seed} &bull; Config SHA-256: ${esc((usage.config_sha256||'').slice(0,16))}...</p><table><thead><tr><th>Stage</th><th>LLM</th><th>In</th><th>Out</th><th>Total</th><th>Tools</th><th>Latency</th></tr></thead><tbody>${stRows}</tbody></table></div>
+        const stRows = (usage.stage_telemetry||[]).map(s=>`<tr><td class="mono small">${esc(s.stage_name)}</td><td class="mono small">${s.llm_calls}</td><td class="mono small">${s.reasoning_engine_calls ?? ''}</td><td class="mono small">${s.input_tokens}</td><td class="mono small">${s.output_tokens}</td><td class="mono small">${s.total_tokens}</td><td class="mono small">${s.tool_calls}</td><td class="mono small">${s.latency_ms} ms</td></tr>`).join('');
+        tabBody = `<div class="card"><h3 style="margin-top:0">Usage Declaration &amp; Reproducibility</h3><p class="mono small muted">Provider: ${esc(usage.model_provider)} &bull; Model: ${esc(usage.model_name)} (${esc(usage.model_version)}) &bull; Seed: ${usage.seed} &bull; Config SHA-256: ${esc((usage.config_sha256||'').slice(0,16))}...</p><table><thead><tr><th>Stage</th><th>Model calls</th><th>Engine calls</th><th>In</th><th>Out</th><th>Total</th><th>Tools</th><th>Latency</th></tr></thead><tbody>${stRows}</tbody></table></div>
           <div class="grid-2"><div class="card"><h4 style="margin-top:0">Prompt Fingerprints</h4><table><thead><tr><th>Stage</th><th>Ver</th><th>SHA-256</th></tr></thead><tbody>${(usage.prompt_versions||[]).map(p=>`<tr><td class="mono small">${esc(p.stage)}</td><td class="mono small">${esc(p.version)}</td><td class="mono small">${esc(p.sha256.slice(0,16))}...</td></tr>`).join('')}</tbody></table></div>
           <div class="card"><h4 style="margin-top:0">Open-Source Attributions</h4><table><thead><tr><th>Component</th><th>License</th><th>Purpose</th></tr></thead><tbody>${(usage.open_source_attributions||[]).map(a=>`<tr><td class="mono small">${esc(a.name)}</td><td class="mono small">${esc(a.license)}</td><td class="small">${esc(a.purpose)}</td></tr>`).join('')}</tbody></table></div></div>`;
       }
+
+      if (activeTab === 'audit') tabBody = auditHtml();
+      const pending = pkg.status === 'PENDING_HUMAN_APPROVAL', canDecide = ['approver', 'admin'].includes(me?.role);
+      const byKey = me?.authentication === 'api_key';
+      const gateForm = !pending ? '<p class="small muted" style="margin:8px 0 0">This revision has its decision, and that is final. New information needs a new revision.</p>'
+        : !canDecide ? '<p class="small muted" style="margin:8px 0 0">Your role can read this package. An approver decides on it.</p>' : `
+          <div class="gate-grid">
+            <input id="reviewerInput" class="input" value="${byKey ? esc(me.name) : ''}" ${byKey ? 'readonly' : ''} placeholder="Your name" aria-label="Reviewer" />
+            <input id="commentsInput" class="input" placeholder="What you checked, or what needs another look" aria-label="Comments" />
+          </div>
+          <div class="gate-actions">
+            <label class="small muted" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="rerunCheckbox" type="checkbox" checked /> After sending back, investigate again with your comments</label>
+            <div class="pill-group">
+              <button class="btn btn-approve" onclick="submitDecision('APPROVE')">Approve (record only)</button>
+              <button class="btn btn-reject" onclick="submitDecision('REJECT')">Reject</button>
+              <button class="btn btn-sendback" onclick="submitDecision('SEND_BACK')">Send back</button>
+            </div>
+          </div>`;
 
       document.getElementById('mainContent').innerHTML = `
         <div class="row-between" style="margin-bottom:6px">
@@ -582,7 +687,7 @@
           </div>
           <div class="pill-group">${statusChip(pkg.status)} <span class="chip c-purple">LEVEL ${pkg.execution_level}</span></div>
         </div>
-        ${pkg.reviewer_feedback_incorporated?`<div class="card" style="padding:11px 16px;border-color:var(--fedex-purple)"><strong class="small">SEND_BACK Feedback Incorporated:</strong> <span class="small">${esc(pkg.reviewer_feedback_incorporated)}</span></div>`:''}
+        ${pkg.reviewer_feedback_incorporated?`<div class="card" style="padding:11px 16px;border-color:var(--fedex-purple)"><strong class="small">The reviewer asked:</strong> <span class="small">${esc(pkg.reviewer_feedback_incorporated)}</span>${pkg.revision_note?`<br><strong class="small">This revision:</strong> <span class="small">${esc(pkg.revision_note)}</span>`:''}</div>`:''}
 
         <div class="sec-head" style="margin-top:12px"><div class="sec-title-wrap"><span class="sec-num mono">01</span><h2 class="sec-title">Impact &amp; Confidence Metrics</h2></div>${ringSvg(confPct)}</div>
         <div class="meters-grid">
@@ -592,19 +697,8 @@
         </div>
 
         <div class="gate-box">
-          <div class="row-between" style="margin-bottom:4px"><strong>MANDATORY HUMAN APPROVAL GATE</strong><span class="mono small muted">auto_executed: false &bull; execution_performed: false</span></div>
-          <div class="gate-grid">
-            <input id="reviewerInput" class="input" value="${esc(pkg.human_decision?.reviewer || 'oncall-sre')}" placeholder="Reviewer ID" />
-            <input id="commentsInput" class="input" placeholder="Approval rationale or SEND_BACK investigation notes..." />
-          </div>
-          <div class="gate-actions">
-            <label class="small muted" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="rerunCheckbox" type="checkbox" checked /> On SEND_BACK, automatically run a revised read-only investigation</label>
-            <div class="pill-group">
-              <button class="btn btn-approve" onclick="submitDecision('APPROVE')">Approve (Record Only)</button>
-              <button class="btn btn-reject" onclick="submitDecision('REJECT')">Reject</button>
-              <button class="btn btn-sendback" onclick="submitDecision('SEND_BACK')">Send Back</button>
-            </div>
-          </div>
+          <div class="row-between" style="margin-bottom:4px"><strong>MANDATORY HUMAN APPROVAL GATE</strong><span class="mono small muted">nothing executed &bull; digest ${esc((pkg.content_digest || 'none').slice(0, 16))}</span></div>
+          ${gateForm}
           ${decisionHist?`<ul class="small" style="margin:10px 0 0;padding-left:18px">${decisionHist}</ul>`:''}
         </div>
 
@@ -614,6 +708,7 @@
           <button class="tab-btn ${activeTab==='trace'?'active':''}" onclick="setTab('trace')">04 Trace (${(trace.investigation_steps||[]).length})</button>
           <button class="tab-btn ${activeTab==='ev'?'active':''}" onclick="setTab('ev')">05 Evidence &amp; Security (${(pkg.evidence_catalog||[]).length})</button>
           <button class="tab-btn ${activeTab==='usage'?'active':''}" onclick="setTab('usage')">06 Usage &amp; Attribution</button>
+          <button class="tab-btn ${activeTab==='audit'?'active':''}" onclick="setTab('audit')">07 Audit</button>
         </nav>
         ${tabBody}`;
     }
@@ -639,22 +734,18 @@
       const btn = document.getElementById('launchBtn'), level = Number(document.getElementById('runLevelSelect').value);
       btn.disabled = true; btn.textContent = 'Investigating...';
       try {
-        const res = modalMode === 'scenario'
-          ? await fetch('/api/investigate/scenario', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario_name: document.getElementById('scenarioSelect').value, level }) })
-          : await fetch('/api/investigate/custom', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raw_alert: JSON.parse(document.getElementById('customJsonInput').value), level }) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Investigation failed');
+        const data = modalMode === 'scenario'
+          ? await postJson('/api/investigate/scenario', { scenario_name: document.getElementById('scenarioSelect').value, level })
+          : await postJson('/api/investigate/custom', { raw_alert: JSON.parse(document.getElementById('customJsonInput').value), level });
         closeModal('runModal'); showToast(`Completed read-only run ${data.package_id}`); await loadRuns(data.run_folder);
       } catch (err) { showToast('Error: ' + err.message); }
       finally { btn.disabled = false; btn.textContent = 'Run Investigation'; }
     }
 
     async function runRedteamProbe() {
-      const res = await fetch('/api/security/test-guardrails', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sample_text: document.getElementById('rtText').value, probe_query: document.getElementById('rtSql').value, probe_action: document.getElementById('rtAction').value })
-      });
-      const d = await res.json();
+      let d;
+      try { d = await postJson('/api/security/test-guardrails', { sample_text: document.getElementById('rtText').value, probe_query: document.getElementById('rtSql').value, probe_action: document.getElementById('rtAction').value }); }
+      catch (err) { showToast(err.message); return; }
       document.getElementById('rtOutput').innerHTML = `<div class="card" style="background:var(--bg);margin-bottom:0">
         <div class="pill-group" style="margin-bottom:8px">
           <span class="chip ${d.read_only_blocked?'c-green':'c-orange'}">READ-ONLY GUARD: ${d.read_only_blocked?'ATTACK BLOCKED':'ALLOWED'}</span>
@@ -668,14 +759,14 @@
 
     async function openBenchmarkModal() {
       openModal('benchModal');
-      const data = await fetch('/api/benchmark').then(r => r.json());
+      const data = await getJson('/api/benchmark');
       if (data.available) renderBenchmark(data);
-      else document.getElementById('benchBody').innerHTML = '<p>Click <strong>Run Benchmark</strong> to score all 5 scenarios, an unseen TLS failure class, and ReadOnlyGuard probes.</p>';
+      else document.getElementById('benchBody').innerHTML = '<p>Click <strong>Run Benchmark</strong> to score all 5 sample scenarios, a TLS certificate expiry, and ReadOnlyGuard probes.</p>';
     }
 
     async function triggerBenchmark() {
       const btn = document.getElementById('runBenchBtn'); btn.disabled = true; btn.textContent = 'Running...';
-      try { const data = await fetch('/api/benchmark', { method: 'POST' }).then(r => r.json()); renderBenchmark(data); showToast(`Benchmark: ${data.summary_metrics.overall_pass_rate}% pass rate.`); }
+      try { const data = await postJson('/api/benchmark'); renderBenchmark(data); showToast(`Benchmark: ${data.summary_metrics.overall_pass_rate}% pass rate.`); }
       finally { btn.disabled = false; btn.textContent = 'Run Benchmark'; }
     }
 
@@ -691,7 +782,7 @@
         <table><thead><tr><th>Case</th><th>Diagnosed Domain</th><th>Conf</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`;
     }
 
-    init();
+    init().catch(err => showToast(err.message));
   </script>
 </body>
 </html>

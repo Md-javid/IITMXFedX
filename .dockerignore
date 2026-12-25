@@ -1,0 +1,13 @@
+.git
+.github
+.claude
+.env*
+.venv
+venv
+**/__pycache__
+.pytest_cache
+outputs
+submission
+tests
+docs
+deploy

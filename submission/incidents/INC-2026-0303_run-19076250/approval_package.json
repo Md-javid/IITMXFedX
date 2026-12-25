@@ -1,0 +1,542 @@
+{
+  "schema_version": "2.0",
+  "content_digest": "a1d6cb87c854f5f94380fa47763c19055444a95efda79ca12bf108b1c54640f5",
+  "package_id": "PKG-INC-2026-0303-run-19076250",
+  "run_id": "run-19076250",
+  "incident_id": "INC-2026-0303",
+  "revision": 1,
+  "parent_package_id": null,
+  "requested_by": "",
+  "reviewer_feedback_incorporated": null,
+  "revision_note": "",
+  "source_scenario_dir": "sandbox_scenarios/scenario_03_sql_transform_bug",
+  "generated_at": "2026-12-25T10:30:03.020656+00:00",
+  "execution_level": 2,
+  "status": "PENDING_HUMAN_APPROVAL",
+  "auto_executed": false,
+  "supported_human_actions": [
+    "APPROVE",
+    "REJECT",
+    "SEND_BACK"
+  ],
+  "signal": {
+    "signal_id": "INC-2026-0303",
+    "source": "dbt_cloud_alert",
+    "title": "SQL Transformation Failure in route-efficiency-mart: Division by Zero",
+    "description": "Hourly dbt transformation model route_efficiency_daily failed during BigQuery SQL execution with 'Division by zero' error across hub-transfer rows.",
+    "timestamp": "2026-12-16T11:32:00Z",
+    "service": "route-efficiency-mart",
+    "environment": "production",
+    "severity_hint": "P2",
+    "alert_type": "sql_job_failure",
+    "metrics_snapshot": {
+      "error_rate": 1.0,
+      "threshold": 0.0,
+      "current_value": 1.0,
+      "rows_materialized": 0,
+      "duration_seconds": 420
+    },
+    "tags": {
+      "tool": "dbt",
+      "warehouse": "bigquery",
+      "model": "route_efficiency_daily"
+    },
+    "raw_payload": {}
+  },
+  "detection": {
+    "signal_id": "INC-2026-0303",
+    "classification": "TRUE_INCIDENT",
+    "is_true_incident": true,
+    "failure_domain": "sql_or_transformation_error",
+    "secondary_domains": [],
+    "severity": "P2",
+    "rationale": "Signal indicates an active anomaly affecting 'route-efficiency-mart' in 'production' with primary domain alignment 'sql_or_transformation_error'. Proceeding to iterative read-only hypothesis verification.",
+    "initial_confidence": 0.64,
+    "indicators_observed": [
+      "Active failure/error descriptors detected in alert payload.",
+      "Non-zero error_rate reported (1.0)."
+    ],
+    "recommended_first_checks": [
+      "logs_tool",
+      "repo_git_tool",
+      "metrics_tool",
+      "schema_registry_tool"
+    ]
+  },
+  "diagnosis": {
+    "is_true_incident": true,
+    "failure_domain": "sql_or_transformation_error",
+    "severity": "P2",
+    "epistemic_status": "HIGH_CONFIDENCE",
+    "primary_root_cause": "Commit a7f3c91d (\"refactor(sql): simplify cost-per-mile calculation in route_efficiency_daily.sql\") removed the guard `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile` in route_efficiency_daily, at 2026-12-16 11:18 UTC, 13 min before the failure began. This led to a failure in 'route-efficiency-mart': arithmetic error inside a query. The error was: \"BigQuery SQL execution failed: Division by zero: 1420.5 / 0 while evaluating expression total_fuel_cost_usd / total_billable_miles in models/route_efficiency_daily.sql\".",
+    "root_cause_evidence_ids": [
+      "EV-003",
+      "EV-001",
+      "EV-002"
+    ],
+    "causal_chain": [
+      {
+        "step_order": 1,
+        "stage_label": "TRIGGER",
+        "component": "route-efficiency-mart",
+        "description": "Commit a7f3c91d (\"refactor(sql): simplify cost-per-mile calculation in route_efficiency_daily.sql\") removed the guard `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile` in route_efficiency_daily",
+        "timestamp": "2026-12-16T11:18:10Z",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "step_order": 2,
+        "stage_label": "PROPAGATION",
+        "component": "route-efficiency-mart",
+        "description": "BigQuery SQL execution failed: Division by zero: 1420.5 / 0 while evaluating expression total_fuel_cost_usd / total_billable_miles in models/route_efficiency_daily.sql",
+        "timestamp": "2026-12-16T11:31:18Z",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "step_order": 3,
+        "stage_label": "SYMPTOM",
+        "component": "route-efficiency-mart",
+        "description": "dbt_model_failure_rate moved from 0 to 1 and has not recovered.",
+        "timestamp": "2026-12-16T11:31:00Z",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "incident_timeline": [
+      {
+        "timestamp": "2026-12-16T11:18:10Z",
+        "source": "commit:a7f3c91d",
+        "event_type": "CODE_COMMIT",
+        "summary": "Commit a7f3c91d (\"refactor(sql): simplify cost-per-mile calculation in route_efficiency_daily.sql\") removed the guard `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile` in route_efficiency_daily",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T11:31:00Z",
+        "source": "metrics:route-efficiency-mart",
+        "event_type": "METRIC_BREACH",
+        "summary": "dbt_model_failure_rate moved from 0 to 1 (threshold 0.01) and has not recovered.",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T11:31:18Z",
+        "source": "logs:route-efficiency-mart",
+        "event_type": "ERROR",
+        "summary": "BigQuery SQL execution failed: Division by zero: 1420.5 / 0 while evaluating expression total_fuel_cost_usd / total_billable_miles in models/route_efficiency_daily.sql",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T11:31:20Z",
+        "source": "logs:route-efficiency-mart",
+        "event_type": "FATAL",
+        "summary": "dbt run aborted with exit_code=1; downstream executive KPI marts skipped.",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      }
+    ],
+    "confidence_score": 0.92,
+    "confidence_rationale": "Best explanation scores 1.00 (timing 1.00, scope 1.00, mechanism 1.00). 3 independent source(s) returned usable data. No other candidate comes close. 1 key source(s) were unavailable. This is a heuristic score, not a probability.",
+    "alternative_hypotheses": [
+      {
+        "hypothesis_id": "H-03",
+        "statement": "An infrastructure configuration drift or resource-limit change destabilized 'route-efficiency-mart'.",
+        "status": "INCONCLUSIVE",
+        "rationale": "No retrieved change or error supports this explanation.",
+        "evidence_ids": []
+      },
+      {
+        "hypothesis_id": "H-02",
+        "statement": "The alert on 'route-efficiency-mart' is a transient spike or false alarm that recovered without lasting impact.",
+        "status": "REFUTED",
+        "rationale": "Errors or a sustained metric breach show a real, continuing failure.",
+        "evidence_ids": [
+          "EV-001",
+          "EV-002"
+        ]
+      }
+    ],
+    "unverified_claims": [],
+    "missing_evidence": [],
+    "citation_verification": {
+      "total_citations_checked": 12,
+      "valid_citations": 12,
+      "invalid_citations_removed": [],
+      "unverified_claims_flagged": [],
+      "all_claims_cited": true,
+      "quotes_checked": 3,
+      "quotes_verified": 3,
+      "unsupported_terms": []
+    },
+    "analysis_status": "determined",
+    "canonical_class": "sql_or_transformation_error",
+    "contributing_domains": [],
+    "mechanism": "sql_arithmetic_error",
+    "mechanism_title": "Arithmetic error inside a query",
+    "fault_service": "route-efficiency-mart",
+    "onset": {
+      "timestamp": "2026-12-16T11:31:00Z",
+      "determined_by": "dbt_model_failure_rate left its normal range",
+      "evidence_id": "EV-002"
+    },
+    "root_cause_change": {
+      "source": "commit",
+      "reference": "a7f3c91d",
+      "title": "refactor(sql): simplify cost-per-mile calculation in route_efficiency_daily.sql",
+      "component": "",
+      "effect": "guard_removed",
+      "target": "route_efficiency_daily",
+      "before": "SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile",
+      "after": "total_fuel_cost_usd / total_billable_miles AS cost_per_mile",
+      "path": "models/route_efficiency_daily.sql",
+      "principal": "",
+      "consumers": [],
+      "occurred_at": "2026-12-16T11:18:10Z",
+      "evidence_id": "EV-003"
+    },
+    "evidence_quotes": [
+      {
+        "claim": "Commit a7f3c91d (\"refactor(sql): simplify cost-per-mile calculation in route_efficiency_daily.sql\") removed the guard `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile` in route_efficiency_daily",
+        "quote": "total_fuel_cost_usd / total_billable_miles AS cost_per_mile",
+        "evidence_id": "EV-003",
+        "verified": true
+      },
+      {
+        "claim": "'route-efficiency-mart' was failing",
+        "quote": "BigQuery SQL execution failed: Division by zero: 1420.5 / 0 while evaluating expression total_fuel_cost_usd / total_billable_miles in models/route_efficiency_daily.sql",
+        "evidence_id": "EV-001",
+        "verified": true
+      },
+      {
+        "claim": "dbt_model_failure_rate left its normal range",
+        "quote": "dbt_model_failure_rate",
+        "evidence_id": "EV-002",
+        "verified": true
+      }
+    ],
+    "cause_candidates": [
+      {
+        "candidate_id": "CF-01",
+        "kind": "change",
+        "description": "Commit a7f3c91d (\"refactor(sql): simplify cost-per-mile calculation in route_efficiency_daily.sql\") removed the guard `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile` in route_efficiency_daily",
+        "occurred_at": "2026-12-16T11:18:10Z",
+        "relative_to_onset": "at 2026-12-16 11:18 UTC, 13 min before the failure began",
+        "score": 1.0,
+        "timing": 1.0,
+        "scope": 1.0,
+        "mechanism": 1.0,
+        "verdict": "leading",
+        "reasons": [
+          "It happened 13 min before the failure began.",
+          "The error names 'models/route_efficiency_daily.sql', which this change touched.",
+          "It removed the guard `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile` in route_efficiency_daily, which can cause: arithmetic error inside a query."
+        ],
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "candidate_id": "OBSERVED",
+        "kind": "symptom",
+        "description": "Arithmetic error inside a query in 'route-efficiency-mart'",
+        "occurred_at": "2026-12-16T11:31:18Z",
+        "relative_to_onset": "at 11:31 UTC, as the failure began",
+        "score": 0.5,
+        "timing": 1.0,
+        "scope": 1.0,
+        "mechanism": 0.5,
+        "verdict": "consistent",
+        "reasons": [
+          "This is what the error reports directly. It describes the failing condition, not necessarily what triggered it."
+        ],
+        "evidence_ids": [
+          "EV-001"
+        ]
+      }
+    ],
+    "model_review": null
+  },
+  "remediation": {
+    "advisory_only": true,
+    "summary": "Recommended: revert commit a7f3c91d. route_efficiency_daily returns from `total_fuel_cost_usd / total_billable_miles AS cost_per_mile` to `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_m…` in models/route_efficiency_daily.sql.",
+    "steps": [
+      {
+        "step_number": 1,
+        "title": "Revert commit a7f3c91d",
+        "action_type": "code_patch_proposal",
+        "target_component": "models/route_efficiency_daily.sql",
+        "description": "The commit removed the guard `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile` in route_efficiency_daily. Put that back through a reviewed pull request, then release.",
+        "proposed_patch_or_command": "# Proposal for review. Not executed.\ngit switch --create revert-a7f3c91d && git revert --no-edit a7f3c91d\n# Then open a pull request. It would make this change:\n--- a/models/route_efficiency_daily.sql\n+++ b/models/route_efficiency_daily.sql\n-    total_fuel_cost_usd / total_billable_miles AS cost_per_mile\n+    SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile",
+        "requires_downtime": false,
+        "estimated_duration_minutes": 25,
+        "executed": false,
+        "phase": "fix",
+        "owner": "Owner of route-efficiency-mart",
+        "evidence_ids": [
+          "EV-003",
+          "EV-001"
+        ]
+      },
+      {
+        "step_number": 2,
+        "title": "Reprocess the affected window",
+        "action_type": "data_backfill_proposal",
+        "target_component": "route-efficiency-mart",
+        "description": "Once the fix is confirmed, rerun 'route-efficiency-mart' for data from 2026-12-16T11:31:00Z until the fix took effect. Check first that a rerun replaces rows and does not add duplicates.",
+        "proposed_patch_or_command": "# Proposal for review. Not executed.\n# Service: route-efficiency-mart\n# Window:  2026-12-16T11:31:00Z until the fix is confirmed\n# Compare source and target row counts for the window before and after.",
+        "requires_downtime": false,
+        "estimated_duration_minutes": 60,
+        "executed": false,
+        "phase": "fix",
+        "owner": "Owner of route-efficiency-mart",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "step_number": 3,
+        "title": "Test the edge case",
+        "action_type": "prevention_proposal",
+        "target_component": "route-efficiency-mart",
+        "description": "Add a model test with zero, null and extreme inputs, and require it to pass before merge.",
+        "proposed_patch_or_command": "# Proposal for review. Not executed.\n# Track as separate work after recovery. It is not needed to resolve this incident.",
+        "requires_downtime": false,
+        "estimated_duration_minutes": 240,
+        "executed": false,
+        "phase": "prevent",
+        "owner": "Owner of route-efficiency-mart",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "risk_assessment": {
+      "overall_risk": "LOW",
+      "risk_factors": [
+        "Reversing the commit also removes whatever it was meant to achieve (\"refactor(sql): simplify cost-per-mile calculation in route_efficiency_daily.sql\").",
+        "Watch for: results that become null where a number is expected downstream."
+      ],
+      "mitigations": [
+        "Release through the normal pipeline, to one instance or a small share of traffic first."
+      ]
+    },
+    "blast_radius": {
+      "affected_services": [
+        "route-efficiency-mart"
+      ],
+      "downstream_consumers": [],
+      "estimated_impact_scope": "The change touches models/route_efficiency_daily.sql. No downstream consumers are named in the evidence. Confirm with the owner.",
+      "change_window_recommendation": "Next staffed change window, once approved."
+    },
+    "validation_checks": [
+      {
+        "check_name": "The responsible change is still in place",
+        "method": "Read models/route_efficiency_daily.sql on the deployed branch and confirm that it still matches the cited commit.",
+        "expected_outcome": "The file still contains the change, and nobody has already corrected it.",
+        "verification_query_or_command": "git log --oneline -5 -- models/route_efficiency_daily.sql",
+        "phase": "pre_change"
+      },
+      {
+        "check_name": "The failure is still active",
+        "method": "Read recent errors from route-efficiency-mart.",
+        "expected_outcome": "The same error still occurs. If it has stopped, do not make the change.",
+        "verification_query_or_command": "gcloud logging read 'severity>=ERROR \"route-efficiency-mart\" \"while evaluating expression total_fuel_cost_usd / total_billable_miles in\"' --freshness=30m --limit=20",
+        "phase": "pre_change"
+      },
+      {
+        "check_name": "The change resolves the failure in staging",
+        "method": "Apply the change in staging and replay an input that failed, first without the change and then with it.",
+        "expected_outcome": "The error appears without the change and is gone with it: \"while evaluating expression total_fuel_cost_usd / total_billable_miles in\".",
+        "verification_query_or_command": "# Staging only. Replay one failing input for route-efficiency-mart and compare the two runs.",
+        "phase": "staging"
+      },
+      {
+        "check_name": "dbt_model_failure_rate is back within its limit",
+        "method": "Evaluate the query 30 minutes after the change.",
+        "expected_outcome": "dbt_model_failure_rate stays at or below 0.01 for 30 minutes. It reached 1 during the incident.",
+        "verification_query_or_command": "max_over_time(dbt_model_failure_rate{service=\"route-efficiency-mart\"}[30m]) <= 0.01",
+        "phase": "post_change"
+      },
+      {
+        "check_name": "The error has stopped",
+        "method": "Read errors from route-efficiency-mart for 30 minutes after the change.",
+        "expected_outcome": "No new occurrence of the error, and no new type of error.",
+        "verification_query_or_command": "gcloud logging read 'severity>=ERROR \"route-efficiency-mart\" \"while evaluating expression total_fuel_cost_usd / total_billable_miles in\"' --freshness=30m --limit=20",
+        "phase": "post_change"
+      }
+    ],
+    "rollback_plan": [
+      {
+        "step_number": 1,
+        "trigger_condition": "dbt_model_failure_rate is still above 0.01 15 minutes after the change, or it gets worse than the incident's 1.",
+        "description": "Revert the pull request. This brings back the behaviour that caused the incident, so stop and escalate instead of retrying.",
+        "proposed_command_or_patch": "# Proposal for review. Not executed.\n# Revert the merged pull request, then redeploy the previous build of route-efficiency-mart."
+      },
+      {
+        "step_number": 2,
+        "trigger_condition": "A new type of error appears in route-efficiency-mart after the change.",
+        "description": "Stop the rollout, undo the change as in rollback step 1, and send this package back with what was seen.",
+        "proposed_command_or_patch": "gcloud logging read 'severity>=ERROR \"route-efficiency-mart\"' --freshness=15m --limit=20"
+      }
+    ],
+    "prerequisites": [
+      "Approval from: Code owner, through pull request review."
+    ],
+    "evidence_ids": [
+      "EV-003",
+      "EV-001",
+      "EV-002"
+    ],
+    "strategy": "revert_commit",
+    "production_change_proposed": true,
+    "options": [
+      {
+        "option_id": "A",
+        "title": "Revert commit a7f3c91d",
+        "approach": "The commit removed the guard `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_mile` in route_efficiency_daily. Put that back through a reviewed pull request, then release.",
+        "advantages": [
+          "Returns to a state that was working",
+          "Small and easy to review"
+        ],
+        "disadvantages": [
+          "Undoes the purpose of the original change until it is redone safely"
+        ],
+        "risk": "LOW",
+        "time_to_restore": "About 25 minutes after approval",
+        "recommended": true
+      },
+      {
+        "option_id": "B",
+        "title": "Fix forward",
+        "approach": "Keep the new code and add the missing check back to route_efficiency_daily.",
+        "advantages": [
+          "Keeps the purpose of the original change"
+        ],
+        "disadvantages": [
+          "New code that has never run in production",
+          "Takes longer to write and test"
+        ],
+        "risk": "MEDIUM",
+        "time_to_restore": "Hours",
+        "recommended": false
+      },
+      {
+        "option_id": "C",
+        "title": "Take no action",
+        "approach": "Leave the system as it is.",
+        "advantages": [
+          "No risk from a change"
+        ],
+        "disadvantages": [
+          "The job keeps failing on the same rows, so its output table goes stale."
+        ],
+        "risk": "HIGH",
+        "time_to_restore": "Unknown",
+        "recommended": false
+      }
+    ],
+    "impact": {
+      "current_impact": "dbt_model_failure_rate moved from 0 to 1, against a limit of 0.01, and has not recovered. 'route-efficiency-mart' logged this failure 1 time(s) in the retrieved window.",
+      "change_impact": "route_efficiency_daily returns from `total_fuel_cost_usd / total_billable_miles AS cost_per_mile` to `SAFE_DIVIDE(total_fuel_cost_usd, NULLIF(total_billable_miles, 0)) AS cost_per_m…` in models/route_efficiency_daily.sql.",
+      "impact_of_no_action": "The job keeps failing on the same rows, so its output table goes stale.",
+      "affected_metrics": [
+        "dbt_model_failure_rate"
+      ]
+    },
+    "approvals_required": [
+      "Code owner, through pull request review"
+    ],
+    "policy_findings": [],
+    "residual_unknowns": []
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T11:31:18Z",
+      "summary": "Retrieved 3 of 3 log entries (2 ERROR/FATAL, 0 WARN) from dbt_runner.jsonl.",
+      "snippet": "[2026-12-16T11:30:05Z] [INFO] [route-efficiency-mart] Running dbt model models/route_efficiency_daily.sql against analytics_ops.shipments_hourly\n[2026-12-16T11:31:18Z] [ERROR] [route-efficiency-mart] BigQuery SQL execution failed: Division by zero: 1420.5 / 0 while evaluating expression total_fuel_cost_usd / total_bill... [truncated]",
+      "content_sha256": "e0e69034ecf8be00f529cd3861518be88e836302b0aeb5e2ad90350630612006",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "metrics_tool",
+      "source_system": "cloud_monitoring_sandbox",
+      "artifact_type": "metric_timeseries",
+      "timestamp": "2026-12-16T11:31:00Z",
+      "summary": "Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).",
+      "snippet": "Metric dbt_model_failure_rate (service=route-efficiency-mart, unit=ratio): baseline=0.0, peak=1.0, latest=1.0, threshold=0.01, state=SUSTAINED_BREACH, breach_onset=2026-12-16T11:31:00Z, window=[2026-12-16T09:30:00Z .. 2026-12-16T11:31:00Z]. Model failed on first run after commit a7f3c91d deployed at 11:18Z.",
+      "content_sha256": "ca65446f8015b27f403d3e2f14de54baf9c3ac7a1cd481116efd599f2f918c92",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "git_commit_history",
+      "timestamp": "2026-12-16T11:18:10Z",
+      "summary": "Retrieved 1 recent git commit(s) and diffs.",
+      "snippet": "Commit a7f3c91d8e | 2026-12-16T11:18:10Z | author=analytics-eng-bot | msg=refactor(sql): simplify cost-per-mile calculation in route_efficiency_daily.sql\n  files_changed=['models/route_efficiency_daily.sql']\n  diff:\n--- a/models/route_efficiency_daily.sql\n+++ b/models/route_efficiency_daily.sql\n-    SAFE_DIVIDE(total_f... [truncated]",
+      "content_sha256": "3aefcc6c9144577d5467284c2feef7f5f464ed752fed0a2ab331f5149162fed2",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-004",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "repository_source_files",
+      "timestamp": null,
+      "summary": "Read 1 repository source/SQL file(s): models/route_efficiency_daily.sql.",
+      "snippet": "--- FILE: models/route_efficiency_daily.sql ---\n-- Daily route efficiency transformation model\nSELECT\n    route_date,\n    hub_id,\n    route_id,\n    total_fuel_cost_usd,\n    total_billable_miles,\n    total_fuel_cost_usd / total_billable_miles AS cost_per_mile\nFROM analytics_ops.shipments_hourly\nWHERE route_date >= CURRE... [truncated]",
+      "content_sha256": "8251c09a357335683900fe6fd883ea41a1ecb31fb712d24ebccd2b784b2a8e55",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-005",
+      "tool_name": "cloud_config_tool",
+      "source_system": "gcp_cloud_asset_and_iam_sandbox",
+      "artifact_type": "cloud_config_unavailable",
+      "timestamp": null,
+      "summary": "Cloud/GCP configuration telemetry is absent in target environment.",
+      "snippet": "No cloud configuration or IAM audit snapshots are available.",
+      "content_sha256": "27983de16ff91e57a482ccfece3770c68ded2cb46117fd7b0c4353570a5fa933",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ],
+  "security_summary": {
+    "read_only_enforced": true,
+    "total_redactions": 0,
+    "redactions_by_category": {},
+    "prompt_injections_detected": 0,
+    "read_only_violations_blocked": 0,
+    "security_events": []
+  },
+  "human_decision": null,
+  "decision_history": [],
+  "artifact_paths": {
+    "run_dir": "submission/incidents/INC-2026-0303_run-19076250",
+    "approval_package_json": "submission/incidents/INC-2026-0303_run-19076250/approval_package.json",
+    "incident_report_md": "submission/incidents/INC-2026-0303_run-19076250/incident_report.md",
+    "incident_report_html": "submission/incidents/INC-2026-0303_run-19076250/incident_report.html",
+    "trace_json": "submission/incidents/INC-2026-0303_run-19076250/trace.json",
+    "trace_log": "submission/incidents/INC-2026-0303_run-19076250/trace.log",
+    "usage_declaration_json": "submission/incidents/INC-2026-0303_run-19076250/usage_declaration.json"
+  }
+}

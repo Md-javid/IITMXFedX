@@ -1,0 +1,325 @@
+{
+  "run_id": "run-4e5f1f62",
+  "incident_id": "INC-2026-0202",
+  "started_at": "2026-12-25T10:30:01.598163+00:00",
+  "completed_at": "2026-12-25T10:30:02.252730+00:00",
+  "status": "PENDING_HUMAN_APPROVAL",
+  "stage_events": [
+    {
+      "stage": "stage_1_detect",
+      "timestamp": "2026-12-25T10:30:01.627044+00:00",
+      "summary": "Classified the alert as true incident, class auth_iam_and_connectivity_failure, severity P1.",
+      "details": {
+        "signal_id": "INC-2026-0202",
+        "classification": "TRUE_INCIDENT",
+        "is_true_incident": true,
+        "failure_domain": "auth_iam_and_connectivity_failure",
+        "secondary_domains": [
+          "data_pipeline_failure"
+        ],
+        "severity": "P1",
+        "rationale": "Signal indicates an active anomaly affecting 'gcp-settlement-loader' in 'production' with primary domain alignment 'auth_iam_and_connectivity_failure'. Proceeding to iterative read-only hypothesis verification.",
+        "initial_confidence": 0.697,
+        "indicators_observed": [
+          "Active failure/error descriptors detected in alert payload.",
+          "Non-zero error_rate reported (1.0)."
+        ],
+        "recommended_first_checks": [
+          "logs_tool",
+          "cloud_config_tool",
+          "metrics_tool",
+          "incident_history_tool"
+        ]
+      }
+    },
+    {
+      "stage": "stage_2_investigate",
+      "timestamp": "2026-12-25T10:30:01.994897+00:00",
+      "summary": "Made 4 read-only check(s): logs_tool, metrics_tool, cloud_config_tool, repo_git_tool. Stopped because converged cause established.",
+      "details": {
+        "stop_reason": "converged_cause_established",
+        "converged": true,
+        "missing_sources": [],
+        "conflicting_signals": false
+      }
+    },
+    {
+      "stage": "stage_3_diagnose",
+      "timestamp": "2026-12-25T10:30:02.090683+00:00",
+      "summary": "Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com, at 2026-12-16 02:10 UTC, 4 min before the failure began. The configuration history also records this change. This led to a failure in 'gcp-settlement-loader': permission denied. The error was: \"google.api_core.exceptions.Forbidden: 403 POST https://bigquery.googleapis.com/bigquery/v2/projects/fedex-smart-prod/jobs: Access Denied: Permission bigquery.tables.updateData denied on dataset\". Confidence 0.95.",
+      "details": {
+        "status": "determined",
+        "failure_domain": "auth_iam_and_connectivity_failure",
+        "root_cause_evidence_ids": [
+          "EV-003",
+          "EV-001",
+          "EV-002"
+        ],
+        "citation_verification": {
+          "total_citations_checked": 13,
+          "valid_citations": 13,
+          "invalid_citations_removed": [],
+          "unverified_claims_flagged": [],
+          "all_claims_cited": true,
+          "quotes_checked": 4,
+          "quotes_verified": 4,
+          "unsupported_terms": []
+        },
+        "candidates": [
+          {
+            "candidate_id": "CF-01",
+            "kind": "change",
+            "description": "Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com",
+            "occurred_at": "2026-12-16T02:10:04Z",
+            "relative_to_onset": "at 2026-12-16 02:10 UTC, 4 min before the failure began",
+            "score": 1.0,
+            "timing": 1.0,
+            "scope": 1.0,
+            "mechanism": 1.0,
+            "verdict": "leading",
+            "reasons": [
+              "It happened 4 min before the failure began.",
+              "The error names 'settlement-etl@fedex-smart-prod.iam.gserviceaccount.com', which this change touched.",
+              "It removed roles/bigquery.dataEditor, which can cause: permission denied.",
+              "CF-02 records the same change in another system."
+            ],
+            "evidence_ids": [
+              "EV-003"
+            ]
+          },
+          {
+            "candidate_id": "CF-02",
+            "kind": "change",
+            "description": "Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com",
+            "occurred_at": "2026-12-16T02:10:04Z",
+            "relative_to_onset": "at 2026-12-16 02:10 UTC, 4 min before the failure began",
+            "score": 1.0,
+            "timing": 1.0,
+            "scope": 1.0,
+            "mechanism": 1.0,
+            "verdict": "same_cause",
+            "reasons": [
+              "It happened 4 min before the failure began.",
+              "The error names 'settlement-etl@fedex-smart-prod.iam.gserviceaccount.com', which this change touched.",
+              "It removed roles/bigquery.dataEditor, which can cause: permission denied.",
+              "CF-01 records the same change in another system."
+            ],
+            "evidence_ids": [
+              "EV-003"
+            ]
+          },
+          {
+            "candidate_id": "OBSERVED",
+            "kind": "symptom",
+            "description": "Permission denied in 'gcp-settlement-loader'",
+            "occurred_at": "2026-12-16T02:14:12Z",
+            "relative_to_onset": "at 02:14 UTC, as the failure began",
+            "score": 0.45,
+            "timing": 1.0,
+            "scope": 1.0,
+            "mechanism": 0.45,
+            "verdict": "consistent",
+            "reasons": [
+              "This is what the error reports directly. It describes the failing condition, not necessarily what triggered it."
+            ],
+            "evidence_ids": [
+              "EV-001"
+            ]
+          }
+        ],
+        "model_review": null
+      }
+    },
+    {
+      "stage": "stage_4_recommend",
+      "timestamp": "2026-12-25T10:30:02.138158+00:00",
+      "summary": "Recommended: restore roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com. settlement-etl@fedex-smart-prod.iam.gserviceaccount.com can use the permissions in roles/bigquery.dataEditor on project fedex-smart-prod. No other identity changes, and no restart is needed. Risk medium. 3 step(s) proposed, none executed.",
+      "details": {
+        "strategy": "restore_least_privilege_access",
+        "options": [
+          "Restore roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com",
+          "Grant a narrower custom role",
+          "Take no action"
+        ],
+        "policy_findings": []
+      }
+    },
+    {
+      "stage": "stage_5_package_and_halt",
+      "timestamp": "2026-12-25T10:30:02.250691+00:00",
+      "summary": "Built package PKG-INC-2026-0202-run-4e5f1f62, revision 1, and stopped at PENDING_HUMAN_APPROVAL. Nothing was executed.",
+      "details": {
+        "content_digest": "874b79311170a156ed0bc284a45338c6cd1217ed9e852805100748531b478d2e",
+        "artifacts": {
+          "run_dir": "submission/incidents/INC-2026-0202_run-4e5f1f62",
+          "approval_package_json": "submission/incidents/INC-2026-0202_run-4e5f1f62/approval_package.json",
+          "incident_report_md": "submission/incidents/INC-2026-0202_run-4e5f1f62/incident_report.md",
+          "incident_report_html": "submission/incidents/INC-2026-0202_run-4e5f1f62/incident_report.html",
+          "trace_json": "submission/incidents/INC-2026-0202_run-4e5f1f62/trace.json",
+          "trace_log": "submission/incidents/INC-2026-0202_run-4e5f1f62/trace.log",
+          "usage_declaration_json": "submission/incidents/INC-2026-0202_run-4e5f1f62/usage_declaration.json"
+        }
+      }
+    }
+  ],
+  "investigation_steps": [
+    {
+      "step_number": 1,
+      "thought": "What is failing? Reading the errors logged by 'gcp-settlement-loader'.",
+      "selected_tool": "logs_tool",
+      "tool_params": {
+        "service": "gcp-settlement-loader",
+        "limit": 50
+      },
+      "evidence_ids_collected": [
+        "EV-001"
+      ],
+      "masked_snippet": "EV-001: Retrieved 3 of 3 log entries (2 ERROR/FATAL, 0 WARN) from gcp_etl.jsonl.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.68,
+          "new_confidence": 0.42,
+          "new_status": "INVESTIGATING",
+          "reason": "Permission denied in 'gcp-settlement-loader'. This is what the error reports directly. It describes the failing condition, not necessarily what triggered it.",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-03",
+          "previous_confidence": 0.25,
+          "new_confidence": 0.05,
+          "new_status": "REFUTED",
+          "reason": "Errors or a sustained metric breach show a real, continuing failure.",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 173.3,
+      "timestamp": "2026-12-25T10:30:01.809343+00:00"
+    },
+    {
+      "step_number": 2,
+      "thought": "When did it start, and is it still happening? Reading metrics to fix the onset time.",
+      "selected_tool": "metrics_tool",
+      "tool_params": {
+        "service": "gcp-settlement-loader"
+      },
+      "evidence_ids_collected": [
+        "EV-002"
+      ],
+      "masked_snippet": "EV-002: Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).",
+      "hypothesis_updates": [],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 40.02,
+      "timestamp": "2026-12-25T10:30:01.848924+00:00"
+    },
+    {
+      "step_number": 3,
+      "thought": "What changed in the platform? Checking IAM, audit log, configuration and service health for causes of permission denied.",
+      "selected_tool": "cloud_config_tool",
+      "tool_params": {
+        "resource": "gcp-settlement-loader",
+        "include_audit_logs": true
+      },
+      "evidence_ids_collected": [
+        "EV-003"
+      ],
+      "masked_snippet": "EV-003: Inspected 1 cloud config file(s): 1 IAM binding(s), 1 audit event(s), 1 config diff(s), 1 service health record(s).",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.42,
+          "new_confidence": 0.95,
+          "new_status": "SUPPORTED",
+          "reason": "Access change on fedex-smart-prod removed roles/bigquery.dataEditor for settlement-etl@fedex-smart-prod.iam.gserviceaccount.com. It happened 4 min before the failure began. The error names 'settlement-etl@fedex-smart-prod.iam.gserviceaccount.com', which this change touched. It removed roles/bigquery.dataEditor, which can cause: permission denied. CF-02 records the same change in another system.",
+          "cited_evidence_ids": [
+            "EV-003",
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.35,
+          "new_confidence": 0.12,
+          "new_status": "INCONCLUSIVE",
+          "reason": "No retrieved change or error supports this explanation.",
+          "cited_evidence_ids": []
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 115.07,
+      "timestamp": "2026-12-25T10:30:01.964789+00:00"
+    },
+    {
+      "step_number": 4,
+      "thought": "What changed in the code? Checking recent commits for causes of permission denied.",
+      "selected_tool": "repo_git_tool",
+      "tool_params": {
+        "action": "inspect"
+      },
+      "evidence_ids_collected": [
+        "EV-004"
+      ],
+      "masked_snippet": "EV-004: Repository queried: 0 recent commits found in window.",
+      "hypothesis_updates": [],
+      "decision": "CONVERGED_STOP",
+      "latency_ms": 29.36,
+      "timestamp": "2026-12-25T10:30:01.993874+00:00"
+    }
+  ],
+  "security_events": [],
+  "evidence_summaries": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T02:14:12Z",
+      "summary": "Retrieved 3 of 3 log entries (2 ERROR/FATAL, 0 WARN) from gcp_etl.jsonl.",
+      "snippet": "[2026-12-16T02:05:00Z] [INFO] [gcp-settlement-loader] Starting BigQuery load task for partition 2026-12-15 using serviceAccount:settlement-etl@fedex-smart-prod.iam.gserviceaccount.com\n[2026-12-16T02:14:12Z] [ERROR] [gcp-settlement-loader] google.api_core.exceptions.Forbidden: 403 POST https://bigquery.googleapis.com/bi... [truncated]",
+      "content_sha256": "30a5d47cd0dad29fb8bbcef169f9dfe4c0ece390486f57258fd07945834fd0bf",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "metrics_tool",
+      "source_system": "cloud_monitoring_sandbox",
+      "artifact_type": "metric_timeseries",
+      "timestamp": "2026-12-16T02:15:00Z",
+      "summary": "Analyzed 1 metric series (1 sustained breach, 0 recovered/transient).",
+      "snippet": "Metric bq_load_task_failure_rate (service=gcp-settlement-loader, unit=ratio): baseline=0.0, peak=1.0, latest=1.0, threshold=0.05, state=SUSTAINED_BREACH, breach_onset=2026-12-16T02:15:00Z, window=[2026-12-16T01:00:00Z .. 2026-12-16T02:18:00Z]. 100% task failure rate starting at 02:14Z immediately following IAM audit ev... [truncated]",
+      "content_sha256": "9da2a0c9b038999a7d797e7fe414d73c3f653d25800649f9d5262950a2e07851",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "cloud_config_tool",
+      "source_system": "gcp_cloud_asset_and_iam_sandbox",
+      "artifact_type": "cloud_config_and_iam_state",
+      "timestamp": "2026-12-16T02:10:04Z",
+      "summary": "Inspected 1 cloud config file(s): 1 IAM binding(s), 1 audit event(s), 1 config diff(s), 1 service health record(s).",
+      "snippet": "=== cloud_config/gcp_iam_audit.json ===\n{\n  \"resources\": [\n    {\n      \"name\": \"fedex-smart-prod\",\n      \"type\": \"gcp_project\",\n      \"downstream_consumers\": [\n        \"finance-settlement-dashboard\",\n        \"carrier-payout-export\"\n      ]\n    }\n  ],\n  \"iam_bindings\": [\n    {\n      \"resource\": \"fedex-smart-prod\",\n     ... [truncated]",
+      "content_sha256": "f1e2a466aafe1b45504697d1dd7f97e566e23018fccc52b473beae5e0b050ff9",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-004",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "git_commit_history",
+      "timestamp": null,
+      "summary": "Repository queried: 0 recent commits found in window.",
+      "snippet": "No recent commits recorded in the investigation time window.",
+      "content_sha256": "d2afdb591a64e5387da0e48f5addbddac35dd3e6359788d4fe09926bc947524a",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ]
+}

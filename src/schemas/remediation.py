@@ -28,6 +28,9 @@ class RemediationStep(BaseModel):
     requires_downtime: bool = False
     estimated_duration_minutes: int = Field(default=10, ge=1)
     executed: Literal[False] = False
+    phase: Literal["contain", "fix", "prevent", "collect_evidence"] = "fix"
+    owner: str = Field(default="", description="Team or role that would carry out this step")
+    evidence_ids: list[str] = Field(default_factory=list)
 
 
 class RiskAssessment(BaseModel):
@@ -60,6 +63,7 @@ class ValidationCheck(BaseModel):
     method: str
     expected_outcome: str
     verification_query_or_command: str
+    phase: Literal["pre_change", "staging", "post_change"] = "post_change"
 
 
 class RollbackStep(BaseModel):
@@ -71,6 +75,44 @@ class RollbackStep(BaseModel):
     trigger_condition: str
     description: str
     proposed_command_or_patch: str
+
+
+class RemediationOption(BaseModel):
+    """One way to resolve the incident, with its trade-offs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    option_id: str
+    title: str
+    approach: str
+    advantages: list[str] = Field(default_factory=list)
+    disadvantages: list[str] = Field(default_factory=list)
+    risk: RiskLevel
+    time_to_restore: str
+    recommended: bool = False
+
+
+class ImpactAssessment(BaseModel):
+    """What the incident is doing now, what the change would do, and what happens if nothing is done."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_impact: str
+    change_impact: str
+    impact_of_no_action: str
+    affected_metrics: list[str] = Field(default_factory=list)
+
+
+class PolicyFinding(BaseModel):
+    """Result of checking a proposed command against remediation safety policy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule: str
+    severity: RiskLevel
+    location: str
+    detail: str
+    action_taken: str
 
 
 class RemediationPlan(BaseModel):
@@ -87,3 +129,10 @@ class RemediationPlan(BaseModel):
     rollback_plan: list[RollbackStep] = Field(default_factory=list)
     prerequisites: list[str] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
+    strategy: str = Field(default="", description="Identifier of the remediation strategy that produced this plan")
+    production_change_proposed: bool = True
+    options: list[RemediationOption] = Field(default_factory=list)
+    impact: ImpactAssessment | None = None
+    approvals_required: list[str] = Field(default_factory=list)
+    policy_findings: list[PolicyFinding] = Field(default_factory=list)
+    residual_unknowns: list[str] = Field(default_factory=list)

@@ -33,6 +33,7 @@ class StageTelemetry(BaseModel):
     completed_at: str
     latency_ms: float = Field(..., ge=0.0)
     llm_calls: int = Field(default=0, ge=0)
+    reasoning_engine_calls: int = Field(default=0, ge=0)
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
     total_tokens: int = Field(default=0, ge=0)
@@ -77,14 +78,20 @@ class UsageDeclaration(BaseModel):
     model_provider: str
     model_name: str
     model_version: str
-    temperature: float
+    temperature: float | None
     seed: int
     max_steps: int
     config_snapshot: dict[str, Any]
     config_sha256: str
     prompt_versions: list[PromptVersionRecord] = Field(default_factory=list)
     stage_telemetry: list[StageTelemetry] = Field(default_factory=list)
-    total_llm_calls: int = Field(default=0, ge=0)
+    total_llm_calls: int = Field(default=0, ge=0, description="Calls the provider answered, including answers that were rejected. Calls without an answer are in model_fallbacks")
+    total_reasoning_engine_calls: int = Field(default=0, ge=0)
+    token_accounting: Literal["not_applicable_no_llm", "provider_reported", "estimated"] = "not_applicable_no_llm"
+    model_fallbacks: list[dict[str, str]] = Field(
+        default_factory=list, description="Stages where the model failed and the deterministic engine was used"
+    )
+    knowledge_catalog: dict[str, str] = Field(default_factory=dict)
     total_input_tokens: int = Field(default=0, ge=0)
     total_output_tokens: int = Field(default=0, ge=0)
     total_tokens: int = Field(default=0, ge=0)

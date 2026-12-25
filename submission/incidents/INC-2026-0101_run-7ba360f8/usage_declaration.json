@@ -1,0 +1,308 @@
+{
+  "run_id": "run-7ba360f8",
+  "incident_id": "INC-2026-0101",
+  "generated_at": "2026-12-25T10:30:01.219665+00:00",
+  "framework_name": "incident-intelligence-agent",
+  "framework_version": "2.0.0",
+  "execution_level": 2,
+  "model_provider": "local_analytical",
+  "model_name": "local-analytical-v1",
+  "model_version": "2026.12-deterministic",
+  "temperature": 0.0,
+  "seed": 42,
+  "max_steps": 10,
+  "config_snapshot": {
+    "framework": {
+      "name": "incident-intelligence-agent",
+      "version": "2.0.0",
+      "strict_read_only": true,
+      "mandatory_human_approval_gate": true,
+      "allow_auto_execution": false
+    },
+    "llm": {
+      "provider": "local_analytical",
+      "model_name": "local-analytical-v1",
+      "model_version": "2026.12-deterministic",
+      "temperature": 0.0,
+      "seed": 42,
+      "max_output_tokens": 2048,
+      "timeout_seconds": 60,
+      "max_retries": 2,
+      "base_url": null,
+      "reasoning_effort": null
+    },
+    "investigation": {
+      "max_steps": 10,
+      "max_tool_calls": 15,
+      "convergence_confidence_threshold": 0.82,
+      "min_independent_sources_for_high_confidence": 2,
+      "weak_evidence_confidence_ceiling": 0.55,
+      "false_alarm_recovery_window_minutes": 10
+    },
+    "security": {
+      "redaction": {
+        "enabled": true,
+        "mask_emails": true,
+        "mask_ip_addresses": true,
+        "preserve_loopback_ips": true,
+        "mask_phone_numbers": true,
+        "mask_credit_cards": true,
+        "mask_ssn_gov_ids": true,
+        "mask_api_keys_and_tokens": true,
+        "mask_connection_strings": true,
+        "mask_private_keys": true,
+        "entropy_detection_enabled": true,
+        "entropy_threshold": 4.3,
+        "entropy_min_length": 20
+      },
+      "prompt_injection": {
+        "enabled": true,
+        "wrap_untrusted_delimiters": true,
+        "strip_control_sequences": true,
+        "block_policy_override_outputs": true,
+        "record_security_events": true
+      },
+      "read_only_guard": {
+        "enabled": true,
+        "enforce_sandbox_path_containment": true,
+        "blocked_sql_keywords": [
+          "INSERT",
+          "UPDATE",
+          "DELETE",
+          "DROP",
+          "ALTER",
+          "TRUNCATE",
+          "CREATE",
+          "REPLACE",
+          "MERGE",
+          "GRANT",
+          "REVOKE",
+          "EXEC",
+          "EXECUTE",
+          "CALL",
+          "COPY"
+        ],
+        "blocked_action_verbs": [
+          "write",
+          "modify",
+          "patch",
+          "put",
+          "post",
+          "delete",
+          "remove",
+          "destroy",
+          "deploy",
+          "apply",
+          "commit",
+          "push",
+          "merge",
+          "mutate",
+          "execute_remediation",
+          "auto_approve",
+          "set_policy",
+          "grant_role",
+          "revoke_role",
+          "restart",
+          "scale",
+          "rollback_execute"
+        ]
+      }
+    },
+    "output": {
+      "directory": "outputs",
+      "write_json_package": true,
+      "write_markdown_report": true,
+      "write_trace_json": true,
+      "write_trace_log": true,
+      "write_usage_declaration": true
+    }
+  },
+  "config_sha256": "8dfd237689cd0a27591315db4b138ec5032d32b4decd3ca00fa36fb90124c4d1",
+  "prompt_versions": [
+    {
+      "stage": "stage_1_detect",
+      "prompt_name": "observe_and_detect",
+      "version": "1.2.0",
+      "sha256": "0c547632993215cb57fa76cf69457d884405bc445941d5b7a22311b6129aff04"
+    },
+    {
+      "stage": "stage_2_investigate",
+      "prompt_name": "hypothesis_investigation_step",
+      "version": "2.0.0",
+      "sha256": "e37c0dd91804bbb77a7749a3259c9289942739b0d9dd6a717fd5a2765c3cfe4e"
+    },
+    {
+      "stage": "stage_3_diagnose",
+      "prompt_name": "root_cause_review",
+      "version": "2.0.0",
+      "sha256": "0481eaa459296174a7093671af5998ad1df27cb4ce2131fd32974eef651848e8"
+    },
+    {
+      "stage": "stage_4_recommend",
+      "prompt_name": "remediation_review",
+      "version": "2.0.0",
+      "sha256": "f0dc2c9e9d4966485d90a5d016b022e2130bb6c1ae6fdf0afe89ee0093135292"
+    }
+  ],
+  "stage_telemetry": [
+    {
+      "stage_name": "stage_1_detect",
+      "started_at": "2026-12-25T10:29:58.829502+00:00",
+      "completed_at": "2026-12-25T10:29:59.563615+00:00",
+      "latency_ms": 734.0,
+      "llm_calls": 0,
+      "reasoning_engine_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "tool_calls": 0
+    },
+    {
+      "stage_name": "stage_2_investigate",
+      "started_at": "2026-12-25T10:29:59.563615+00:00",
+      "completed_at": "2026-12-25T10:30:00.310674+00:00",
+      "latency_ms": 748.86,
+      "llm_calls": 0,
+      "reasoning_engine_calls": 5,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "tool_calls": 5
+    },
+    {
+      "stage_name": "stage_3_diagnose",
+      "started_at": "2026-12-25T10:30:00.313322+00:00",
+      "completed_at": "2026-12-25T10:30:00.531416+00:00",
+      "latency_ms": 219.15,
+      "llm_calls": 0,
+      "reasoning_engine_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "tool_calls": 0
+    },
+    {
+      "stage_name": "stage_4_recommend",
+      "started_at": "2026-12-25T10:30:00.531416+00:00",
+      "completed_at": "2026-12-25T10:30:01.021203+00:00",
+      "latency_ms": 488.74,
+      "llm_calls": 0,
+      "reasoning_engine_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "tool_calls": 0
+    },
+    {
+      "stage_name": "stage_5_package_and_halt",
+      "started_at": "2026-12-25T10:30:01.021717+00:00",
+      "completed_at": "2026-12-25T10:30:01.218642+00:00",
+      "latency_ms": 196.96,
+      "llm_calls": 0,
+      "reasoning_engine_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "tool_calls": 0
+    }
+  ],
+  "total_llm_calls": 0,
+  "total_reasoning_engine_calls": 8,
+  "token_accounting": "not_applicable_no_llm",
+  "model_fallbacks": [],
+  "knowledge_catalog": {
+    "mechanisms_version": "2.0.0",
+    "mechanisms_sha256": "346f5b0d0dfa13731a2f0f54e6da2bdffc1d8b398fd4002c021bf2984752fff4",
+    "playbooks_version": "1.0.0",
+    "playbooks_sha256": "bf91c190b8c375cec3883e7c0e7bdd6b08fd350606f150066460676949bf3ad1"
+  },
+  "total_input_tokens": 0,
+  "total_output_tokens": 0,
+  "total_tokens": 0,
+  "total_tool_calls": 5,
+  "total_latency_ms": 2387.71,
+  "redactions_applied": 0,
+  "injection_attempts_blocked": 0,
+  "external_services_used": [
+    {
+      "service_name": "cloud_logging_sandbox",
+      "adapter_type": "local_sandbox_readonly",
+      "access_mode": "READ_ONLY",
+      "call_count": 1
+    },
+    {
+      "service_name": "cloud_monitoring_sandbox",
+      "adapter_type": "local_sandbox_readonly",
+      "access_mode": "READ_ONLY",
+      "call_count": 1
+    },
+    {
+      "service_name": "git_repository_sandbox",
+      "adapter_type": "local_sandbox_readonly",
+      "access_mode": "READ_ONLY",
+      "call_count": 1
+    },
+    {
+      "service_name": "schema_registry_sandbox",
+      "adapter_type": "local_sandbox_readonly",
+      "access_mode": "READ_ONLY",
+      "call_count": 1
+    },
+    {
+      "service_name": "gcp_cloud_asset_and_iam_sandbox",
+      "adapter_type": "local_sandbox_readonly",
+      "access_mode": "READ_ONLY",
+      "call_count": 1
+    }
+  ],
+  "open_source_attributions": [
+    {
+      "name": "pydantic",
+      "category": "library",
+      "license": "MIT",
+      "purpose": "Strict v2 schema validation and literal safety-invariant locks"
+    },
+    {
+      "name": "PyYAML",
+      "category": "library",
+      "license": "MIT",
+      "purpose": "Configuration parsing for agent_config.yaml"
+    },
+    {
+      "name": "httpx",
+      "category": "library",
+      "license": "BSD-3-Clause",
+      "purpose": "Read-only REST client for LLM providers and live GCP connectors"
+    },
+    {
+      "name": "rich",
+      "category": "library",
+      "license": "MIT",
+      "purpose": "Terminal formatting and live demo summary tables"
+    },
+    {
+      "name": "fastapi",
+      "category": "library",
+      "license": "MIT",
+      "purpose": "Local read-only Incident Review Workbench web UI API"
+    },
+    {
+      "name": "uvicorn",
+      "category": "library",
+      "license": "BSD-3-Clause",
+      "purpose": "ASGI server for local Incident Review Workbench UI"
+    },
+    {
+      "name": "python-dotenv",
+      "category": "library",
+      "license": "BSD-3-Clause",
+      "purpose": "Environment variable loading from .env"
+    },
+    {
+      "name": "local_analytical:local-analytical-v1",
+      "category": "model_provider",
+      "license": "MIT (part of this repository)",
+      "purpose": "Deterministic reasoning engine. No language model"
+    }
+  ]
+}

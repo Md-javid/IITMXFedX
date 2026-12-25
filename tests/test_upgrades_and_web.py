@@ -253,7 +253,7 @@ def test_fastapi_review_workbench_end_to_end(tmp_path: Path):
         output_dir=tmp_path,
         scenarios_dir=SCENARIOS_DIR,
     )
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://localhost")  # Without API keys only the local machine is served.
 
     # 1. Serves UI and health
     r_index = client.get("/")
