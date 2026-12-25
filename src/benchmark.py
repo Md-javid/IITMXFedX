@@ -344,29 +344,29 @@ def _render_scorecard_html(scorecard: dict[str, Any]) -> str:
   <meta charset="UTF-8" />
   <title>Evaluation Scorecard — IIT Madras x FedEx SMART Center</title>
   <style>
-    body {{ margin:0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; background:#f7f7f8; color:#13151a; font-size:14px; }}
-    .bar {{ height:4px; background:linear-gradient(90deg,#7a1c1c,#4d148c,#f24e1e); }}
+    body {{ margin:0; font-family: "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif; background:#eef2f4; color:#0f2129; font-size:14px; }}
+    .bar {{ height:4px; background:linear-gradient(90deg,#033244,#0b4559,#0a78a0); }}
     .wrap {{ max-width:1120px; margin:28px auto; padding:0 24px 60px; }}
-    .eyebrow {{ font-size:12px; font-weight:600; color:#6c707d; margin-bottom:14px; display:flex; gap:8px; align-items:center; }}
+    .eyebrow {{ font-size:12px; font-weight:600; color:#546871; margin-bottom:14px; display:flex; gap:8px; align-items:center; }}
     .head {{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:20px; }}
-    .num {{ font-size:28px; font-weight:300; color:#a0a4b0; margin-right:10px; }}
+    .num {{ font-size:28px; font-weight:300; color:#7d929b; margin-right:10px; }}
     h1 {{ margin:0; font-size:24px; font-weight:500; letter-spacing:-0.02em; display:inline; }}
-    .mgrid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:24px; background:#fff; border:1px solid #e9eaee; border-radius:20px; padding:26px 28px; box-shadow:0 8px 26px rgba(17,19,24,0.035); margin-bottom:24px; }}
-    .sc {{ display:flex; justify-content:space-between; font-size:11px; color:#6c707d; font-family:monospace; margin-bottom:8px; }}
+    .mgrid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:24px; background:#fff; border:1px solid #dfe7ea; border-radius:20px; padding:26px 28px; box-shadow:0 8px 26px rgba(6,56,74,0.035); margin-bottom:24px; }}
+    .sc {{ display:flex; justify-content:space-between; font-size:11px; color:#546871; font-family:monospace; margin-bottom:8px; }}
     .tr {{ display:grid; grid-template-columns:repeat(20,1fr); gap:4px; height:38px; margin-bottom:16px; }}
-    .sb {{ border-radius:4px; background:#e5e6ea; }}
-    .sb.on {{ background:#f24e1e; }}
+    .sb {{ border-radius:4px; background:#d8e4e9; }}
+    .sb.on {{ background:#0a78a0; }}
     .big {{ font-size:38px; font-weight:300; letter-spacing:-0.03em; line-height:1; margin-bottom:8px; }}
     .mt {{ font-size:13px; font-weight:600; margin-bottom:3px; }}
-    .ms {{ font-size:12px; color:#6c707d; }}
-    .card {{ background:#fff; border:1px solid #e9eaee; border-radius:18px; padding:22px 24px; box-shadow:0 6px 20px rgba(17,19,24,0.025); }}
+    .ms {{ font-size:12px; color:#546871; }}
+    .card {{ background:#fff; border:1px solid #dfe7ea; border-radius:18px; overflow-x:auto; padding:22px 24px; box-shadow:0 6px 20px rgba(6,56,74,0.025); }}
     table {{ width:100%; border-collapse:collapse; font-size:13px; }}
-    th, td {{ padding:10px; border-bottom:1px solid #e9eaee; text-align:left; }}
-    th {{ font-size:11px; text-transform:uppercase; color:#6c707d; letter-spacing:0.05em; }}
-    .mono {{ font-family:monospace; }}
+    th, td {{ padding:10px 8px; border-bottom:1px solid #dfe7ea; text-align:left; }}
+    th {{ font-size:11px; text-transform:uppercase; color:#546871; letter-spacing:0.05em; }}
+    .mono {{ font-family:monospace; }} td.mono {{ font-size:12px; }}
     .chip {{ padding:3px 9px; border-radius:999px; font-size:11px; font-weight:600; font-family:monospace; }}
-    .chip-ok {{ background:#e8f6f3; color:#0f766e; }}
-    .chip-fail {{ background:#ffede7; color:#c4360c; }}
+    .chip-ok {{ background:#e4f3ea; color:#1d6b43; }}
+    .chip-fail {{ background:#fbe9e8; color:#9c2f2b; }}
   </style>
 </head>
 <body>
@@ -375,7 +375,7 @@ def _render_scorecard_html(scorecard: dict[str, Any]) -> str:
     <div class="eyebrow">IIT Madras &middot; FedEx SMART Center &middot; Shaastra 2027 &middot; Mean Latency: {m['avg_latency_ms']} ms</div>
     <div class="head">
       <div><span class="num mono">01</span><h1>Evaluation &amp; Safety Metrics</h1></div>
-      <span class="mono" style="font-size:12px;color:#6c707d">{_e(scorecard['model_provider'])} / {_e(scorecard['model_name'])}</span>
+      <span class="mono" style="font-size:12px;color:#546871">{_e(scorecard['model_provider'])} / {_e(scorecard['model_name'])}</span>
     </div>
     <div class="mgrid">{meters}</div>
     <div class="card">

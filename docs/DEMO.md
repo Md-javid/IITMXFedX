@@ -14,14 +14,15 @@ Open `http://127.0.0.1:8080`. Keep a second terminal open in the repository fold
 
 ## 1. A real incident (3 minutes)
 
-Open **INC-2026-0202**, a BigQuery loader that fails with 403.
+The **Overview** shows what is waiting, with the most severe incident first. Open **INC-2026-0202**, a BigQuery loader that
+fails with 403.
 
 1. **Root cause.** The role was removed four minutes before the first failure. Click an `EV-` badge to show the audit entry
    behind the sentence.
-2. **Remediation plan.** Three options compared. The recommended one gives back only the removed role. Show the risk that the
+2. **Fix plan.** Three options compared. The recommended one gives back only the removed role. Show the risk that the
    removal was intended, the validation in three phases, and the rollback trigger with its number.
 3. **Trace.** Each step says which source was read, and why.
-4. **Approval gate.** Enter a name and approve. The page says that nothing was executed. Open **Audit**: the chain is intact.
+4. **Approval gate.** Enter a name and approve. The page says that nothing was executed. Open the **Audit** tab: the chain is intact.
 
 ## 2. The agent says no (2 minutes)
 

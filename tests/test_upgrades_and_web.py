@@ -258,7 +258,7 @@ def test_fastapi_review_workbench_end_to_end(tmp_path: Path):
     # 1. Serves UI and health
     r_index = client.get("/")
     assert r_index.status_code == 200
-    assert "MANDATORY HUMAN APPROVAL GATE" in r_index.text
+    assert "Mandatory human approval gate" in r_index.text
 
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
@@ -279,6 +279,12 @@ def test_fastapi_review_workbench_end_to_end(tmp_path: Path):
     run_folder = r_run.json()["run_folder"]
     assert r_run.json()["status"] == "PENDING_HUMAN_APPROVAL"
     assert r_run.json()["auto_executed"] is False
+
+    # The overview draws its cards from these fields of the run list
+    listed = next(r for r in client.get("/api/runs").json()["runs"] if r["run_folder"] == run_folder)
+    assert listed["analysis_status"] and "roles/bigquery.dataEditor" in listed["root_cause"]
+    assert listed["evidence_items"] > 0 and listed["citations_checked"] > 0
+    assert listed["change_proposed"] is True
 
     # 4. Fetches run list, detail, and standalone HTML report
     assert len(client.get("/api/runs").json()["runs"]) == 1

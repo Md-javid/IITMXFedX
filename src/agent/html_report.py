@@ -1,10 +1,9 @@
-"""Self-contained interactive HTML Incident Report (Swiss Editorial x IITM FedEx SMART).
+"""Self-contained interactive HTML Incident Report, in the same teal style as the review workbench.
 
-Visual language inspired by gallery-white Swiss data editorial design:
-- Soft alabaster canvas (#F7F7F8), crisp floating white cards, numbered sections (01..05)
-- 20-bar segmented vermilion telemetry meters (0-25-50-75-100) with large light figures
+- Pale canvas (#eef2f4) under a teal wash, white cards, numbered sections (01..05)
+- 20-bar segmented meters (0-25-50-75-100) with large light figures
 - 60-tick radial sunburst diagnostic dial with frosted-glass right veil, thin leader lines,
-  and floating causal-chain cards with circular orange icon badges
+  and floating causal-chain cards with circular icon badges
 - Subtle IIT Madras x FedEx SMART Center (Shaastra 2027) institutional framing + Print PDF
 - Strict HTML escaping on all untrusted telemetry (XSS-safe)
 """
@@ -78,8 +77,8 @@ def _render_ring_indicator(pct: float) -> str:
     dash = circ * max(0.05, min(1.0, pct / 100.0))
     return (
         '<svg class="ring-ind" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">'
-        f'<circle cx="16" cy="16" r="{r}" fill="none" stroke="#E5E6EA" stroke-width="3.5" />'
-        f'<circle cx="16" cy="16" r="{r}" fill="none" stroke="#181A20" stroke-width="3.5" '
+        f'<circle cx="16" cy="16" r="{r}" fill="none" stroke="#d8e4e9" stroke-width="3.5" />'
+        f'<circle cx="16" cy="16" r="{r}" fill="none" stroke="#0b4559" stroke-width="3.5" '
         f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {circ:.1f}" transform="rotate(-90 16 16)" />'
         "</svg>"
     )
@@ -128,7 +127,7 @@ def _render_radial_diagnostic_hero(package: ApprovalPackage, trace: ReasoningTra
         y2 = cy + r_outer * math.sin(angle)
         ticks.append(
             f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
-            'stroke="#F05A37" stroke-width="2.4" stroke-linecap="round" opacity="0.82" />'
+            'stroke="#0a78a0" stroke-width="2.4" stroke-linecap="round" opacity="0.82" />'
         )
 
     # Right floating frosted glass cards (Causal Chain steps + Approval Gate)
@@ -184,15 +183,15 @@ def _render_radial_diagnostic_hero(package: ApprovalPackage, trace: ReasoningTra
           <svg class="sunburst-svg" viewBox="0 0 360 360">
             <defs>
               <radialGradient id="coreGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#FF9A7B" stop-opacity="0.72" />
-                <stop offset="68%" stop-color="#F24E1E" stop-opacity="0.58" />
-                <stop offset="100%" stop-color="#F24E1E" stop-opacity="0.10" />
+                <stop offset="0%" stop-color="#8fc0d0" stop-opacity="0.72" />
+                <stop offset="68%" stop-color="#0a78a0" stop-opacity="0.58" />
+                <stop offset="100%" stop-color="#0a78a0" stop-opacity="0.10" />
               </radialGradient>
             </defs>
-            <circle cx="180" cy="180" r="154" fill="none" stroke="#F0A58F" stroke-width="1" stroke-dasharray="3 4" />
+            <circle cx="180" cy="180" r="154" fill="none" stroke="#9fc3ce" stroke-width="1" stroke-dasharray="3 4" />
             <circle cx="180" cy="180" r="136" fill="url(#coreGrad)" />
             {"".join(ticks)}
-            <circle cx="180" cy="180" r="88" fill="#FCE7DF" opacity="0.55" />
+            <circle cx="180" cy="180" r="88" fill="#e3eff3" opacity="0.55" />
           </svg>
           <div class="frosted-veil"></div>
         </div>
@@ -225,7 +224,7 @@ def render_interactive_html_report(
     trace: ReasoningTrace,
     usage: UsageDeclaration,
 ) -> str:
-    """Render a Swiss-minimalist IIT Madras x FedEx SMART interactive HTML technical report."""
+    """Render an IIT Madras x FedEx SMART interactive HTML technical report."""
     diag = package.diagnosis
     sec = package.security_summary
     sig = package.signal
@@ -524,28 +523,29 @@ def render_interactive_html_report(
   <title>IIT Madras &times; FedEx SMART Technical Brief — {_e(package.incident_id)}</title>
   <style>
     :root {{
-      --bg: #f7f7f8;
+      --bg: #eef2f4;
       --surface: #ffffff;
-      --border: #e9eaee;
-      --ink: #13151a;
-      --muted: #6c707d;
-      --num-grey: #a0a4b0;
-      --accent: #f24e1e;
-      --accent-soft: #ffede7;
-      --iitm: #7a1c1c;
-      --fedex-purple: #4d148c;
-      --green: #0f766e;
+      --border: #dfe7ea;
+      --ink: #0f2129;
+      --muted: #546871;
+      --num-grey: #7d929b;
+      --accent: #0a78a0;
+      --accent-soft: #e3eff3;
+      --iitm: #033244;
+      --fedex-purple: #0b4559;
+      --green: #1d6b43;
       --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
-      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --sans: "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     }}
     * {{ box-sizing: border-box; }}
     body {{
-      margin: 0; background: var(--bg); color: var(--ink);
+      margin: 0; color: var(--ink);
+      background: linear-gradient(180deg, #a9cbd6 0, #d6e5eb 220px, var(--bg) 460px) no-repeat var(--bg);
       font-family: var(--sans); line-height: 1.55; font-size: 14px;
       -webkit-font-smoothing: antialiased;
     }}
     .inst-bar {{
-      height: 4px;
+      height: 8px;
       background: linear-gradient(90deg, var(--iitm) 0%, var(--fedex-purple) 52%, var(--accent) 100%);
     }}
     .top-strip {{
@@ -575,7 +575,7 @@ def render_interactive_html_report(
     }}
     .btn:hover {{ border-color: var(--ink); }}
     .btn-accent {{ background: var(--accent); border-color: var(--accent); color: #fff; }}
-    .btn-accent:hover {{ background: #d93e12; }}
+    .btn-accent:hover {{ background: #06384a; }}
 
     /* Editorial Numbered Section Headers (01 Impact & Metrics style) */
     .sec-head {{
@@ -589,25 +589,25 @@ def render_interactive_html_report(
     .hero-meta {{
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
       padding: 18px 22px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; box-shadow: 0 8px 26px rgba(17,19,24,0.035); margin-bottom: 10px;
+      border-radius: 18px; box-shadow: 0 8px 26px rgba(6,56,74,0.035); margin-bottom: 10px;
     }}
     h1 {{ margin: 0 0 4px; font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }}
     h3 {{ margin: 0 0 10px; font-size: 15px; font-weight: 600; }}
     h4 {{ margin: 0 0 8px; font-size: 14px; font-weight: 600; }}
     p {{ margin: 0 0 10px; }}
 
-    /* 20-Bar Segmented Vermilion Meters  */
+    /* 20-Bar Segmented Meters  */
     .meters-grid {{
       display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 28px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 20px; padding: 28px 30px; box-shadow: 0 10px 30px rgba(17,19,24,0.035);
+      border-radius: 20px; padding: 28px 30px; box-shadow: 0 10px 30px rgba(6,56,74,0.035);
     }}
     .meter-scale {{
       display: flex; justify-content: space-between; font-size: 11px; color: var(--muted);
       margin-bottom: 8px;
     }}
     .seg-track {{ display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; height: 42px; margin-bottom: 18px; }}
-    .seg-bar {{ border-radius: 4px; background: #e5e6ea; display: block; }}
+    .seg-bar {{ border-radius: 4px; background: #d8e4e9; display: block; }}
     .seg-bar.active {{ background: var(--accent); }}
     .meter-num {{ font-size: 40px; font-weight: 300; letter-spacing: -0.03em; line-height: 1.05; color: var(--ink); margin-bottom: 8px; }}
     .meter-title {{ font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 3px; }}
@@ -617,14 +617,14 @@ def render_interactive_html_report(
     .radial-hero {{
       display: grid; grid-template-columns: 320px 1fr; gap: 0; align-items: center;
       background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
-      padding: 28px 30px; box-shadow: 0 10px 32px rgba(17,19,24,0.04); overflow: hidden;
+      padding: 28px 30px; box-shadow: 0 10px 32px rgba(6,56,74,0.04); overflow: hidden;
       margin-bottom: 18px;
     }}
     .radial-left {{ display: grid; gap: 22px; z-index: 2; }}
     .callout-head {{ display: flex; align-items: center; gap: 14px; }}
     .callout-big {{ font-size: 32px; font-weight: 400; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; }}
     .leader-line {{
-      flex: 1; height: 1px; background: linear-gradient(90deg, rgba(242,78,30,0.18), rgba(242,78,30,0.65));
+      flex: 1; height: 1px; background: linear-gradient(90deg, rgba(10,120,160,0.18), rgba(10,120,160,0.65));
       position: relative; min-width: 24px;
     }}
     .leader-dot {{
@@ -646,7 +646,7 @@ def render_interactive_html_report(
     }}
     .sunburst-glow {{
       position: absolute; inset: 42px; border-radius: 50%;
-      background: radial-gradient(circle, rgba(242,78,30,0.55) 0%, rgba(255,120,73,0.28) 55%, rgba(255,255,255,0) 76%);
+      background: radial-gradient(circle, rgba(10,120,160,0.55) 0%, rgba(106,158,172,0.28) 55%, rgba(255,255,255,0) 76%);
       filter: blur(22px);
     }}
     .sunburst-svg {{ width: 360px; height: 360px; position: relative; z-index: 1; }}
@@ -663,16 +663,16 @@ def render_interactive_html_report(
       padding: 14px 16px; border-radius: 16px;
       background: rgba(255,255,255,0.82); backdrop-filter: blur(14px);
       border: 1px solid rgba(255,255,255,0.95);
-      box-shadow: 0 8px 24px rgba(17,19,24,0.06);
+      box-shadow: 0 8px 24px rgba(6,56,74,0.06);
     }}
     .glass-title {{ font-size: 13px; font-weight: 600; color: var(--ink); }}
     .glass-sub {{ font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-word; }}
     .glass-cites {{ margin-top: 5px; }}
     .icon-orb {{
       width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
-      background: linear-gradient(135deg, #ff6c3e, var(--accent));
+      background: linear-gradient(135deg, #17617a, var(--accent));
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 6px 14px rgba(242,78,30,0.32);
+      box-shadow: 0 6px 14px rgba(10,120,160,0.32);
     }}
 
     /* Tabs & Cards */
@@ -682,7 +682,7 @@ def render_interactive_html_report(
       padding: 8px 15px; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 12px;
       transition: all 0.14s ease;
     }}
-    .tab-btn:hover {{ color: var(--ink); border-color: #cfd2da; }}
+    .tab-btn:hover {{ color: var(--ink); border-color: #bfd2da; }}
     .tab-btn.active {{ background: var(--ink); color: #ffffff; border-color: var(--ink); }}
     .tab-panel {{ display: none; }}
     .tab-panel.active {{ display: block; }}
@@ -690,9 +690,9 @@ def render_interactive_html_report(
     .card {{
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 18px; padding: 20px 22px; margin-bottom: 16px;
-      box-shadow: 0 6px 20px rgba(17,19,24,0.025);
+      box-shadow: 0 6px 20px rgba(6,56,74,0.025);
     }}
-    .card-alert {{ border-color: rgba(242,78,30,0.45); background: #fff9f7; }}
+    .card-alert {{ border-color: rgba(196,132,26,0.5); background: #fdf7ea; }}
     .sub-card {{ padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; background: var(--bg); }}
     .row-between {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }}
     .pill-group {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }}
@@ -700,13 +700,13 @@ def render_interactive_html_report(
       display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px;
       font-weight: 600; font-family: var(--mono); background: var(--bg); color: var(--ink); border: 1px solid var(--border);
     }}
-    .chip-orange {{ background: var(--accent-soft); color: #c4360c; border-color: #f9c2b0; }}
-    .chip-green {{ background: #e8f6f3; color: var(--green); border-color: #a9dbd1; }}
-    .chip-purple {{ background: #f3ecfa; color: var(--fedex-purple); border-color: #d6bff0; }}
+    .chip-orange {{ background: #fbf0dc; color: #85540a; border-color: #ecd6a8; }}
+    .chip-green {{ background: #e4f3ea; color: var(--green); border-color: #b5dcc5; }}
+    .chip-purple {{ background: #e3eff3; color: var(--fedex-purple); border-color: #bcd5de; }}
     .ev-pill, .ev-pill-static {{
       display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
       font-family: var(--mono); font-weight: 600;
-      background: #f3ecfa; color: var(--fedex-purple); border: 1px solid #d6bff0;
+      background: #e3eff3; color: var(--fedex-purple); border: 1px solid #bcd5de;
     }}
     .ev-pill {{ cursor: pointer; }}
     .ev-pill:hover {{ background: var(--fedex-purple); color: #fff; }}
@@ -714,9 +714,9 @@ def render_interactive_html_report(
     th, td {{ text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }}
     th {{ color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }}
     .grid-2 {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }}
-    .code-box {{ position: relative; background: #16181f; border-radius: 12px; padding: 14px 16px; overflow-x: auto; }}
+    .code-box {{ position: relative; background: #0b2c39; border-radius: 12px; padding: 14px 16px; overflow-x: auto; }}
     .code-box pre, pre.snippet {{ margin: 0; font-size: 12px; white-space: pre-wrap; word-break: break-word; color: #f1f5f9; }}
-    pre.snippet {{ background: #16181f; border-radius: 10px; padding: 12px; max-height: 220px; overflow: auto; }}
+    pre.snippet {{ background: #0b2c39; border-radius: 10px; padding: 12px; max-height: 220px; overflow: auto; }}
     .copy-btn {{
       position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.12); color: #fff;
       border: 1px solid rgba(255,255,255,0.22); border-radius: 999px; padding: 4px 11px; font-size: 11px; cursor: pointer;
@@ -725,9 +725,9 @@ def render_interactive_html_report(
     .upd-line {{ margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }}
     .tight-list {{ margin: 0; padding-left: 18px; }}
     .tight-list li {{ margin-bottom: 6px; }}
-    .evidence-card.highlight {{ border-color: var(--accent); box-shadow: 0 0 0 3px rgba(242,78,30,0.2); }}
+    .evidence-card.highlight {{ border-color: var(--accent); box-shadow: 0 0 0 3px rgba(10,120,160,0.2); }}
     .signoff-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }}
-    .sig-line {{ border-bottom: 1px solid #c5c8d1; height: 24px; margin-bottom: 5px; }}
+    .sig-line {{ border-bottom: 1px solid #b9cad1; height: 24px; margin-bottom: 5px; }}
     @media (max-width: 860px) {{
       .radial-hero {{ grid-template-columns: 1fr; gap: 24px; }}
       .sunburst-wrap {{ left: 50%; transform: translate(-50%, -50%); }}
