@@ -115,7 +115,7 @@ declaration says so.
 | Not done yet | Consequence |
 |---|---|
 | Google Cloud connectors were not run against a real project | Demonstrated on exported evidence |
-| Container image and CI workflow were not run | Run from source with Python 3.11 |
+| Compose setup was not run. CI only builds and starts the container image | Run from source with Python 3.11 |
 | Hosted model providers were not tried | One local model was tried |
 | No incident from a real platform was available | Accuracy on real incidents is unknown |
 

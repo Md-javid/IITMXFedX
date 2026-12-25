@@ -59,7 +59,7 @@ The second command shows 16 of 16. **Say that the first run scored 11 of 16**, a
 | Which model does it use? | None by default. A model can be added as a reviewer that can only make the result more careful |
 | How accurate is it? | 32 of 50 at first sight, 11 of 16 on the latest set. Every answer at confidence 0.75 or above was right (22 of 22). All incidents were synthetic |
 | What happens when it is wrong? | 16 of the 18 misses said "not established". Two named a wrong cause at confidence 0.62, which is why a person decides |
-| What is not finished? | It has not read a real Google Cloud project, and the container image has not been built |
+| What is not finished? | It has not read a real Google Cloud project. The container image is built and started in CI, but the Compose setup has not been run |
 
 ## If something goes wrong
 

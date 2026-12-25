@@ -77,7 +77,8 @@ python -m src.main --serve --host 0.0.0.0                         # refuses to s
 | `/healthz`, `/readyz`, `/metrics` | Operations | metrics: viewer |
 
 Interactive reference: `/docs`. Extra workers: `python -m src.main worker`. Settings: [.env.example](.env.example).
-`Dockerfile` and `compose.yaml` are included, but the image has not been built and tested yet.
+The CI workflow builds the `Dockerfile`, checks that the server refuses a network address without a key, and that the API
+answers with one. `compose.yaml` is included, but has not been run yet.
 
 ## Language model (optional)
 

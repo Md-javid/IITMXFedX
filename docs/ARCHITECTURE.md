@@ -294,7 +294,7 @@ The service account needs only `roles/logging.viewer`, `roles/monitoring.viewer`
 
 ## 12. Build status
 
-"Tested" means automated tests in this repository, run on Windows 11 with Python 3.11.
+"Tested" means automated tests in this repository, run with Python 3.11 on Windows 11 and, in CI, on Ubuntu and Windows.
 
 | Area | Status |
 |---|---|
@@ -308,7 +308,9 @@ The service account needs only `roles/logging.viewer`, `roles/monitoring.viewer`
 | Model review | Built. Tested with scripted answers, and tried with one local model (`qwen3:4b`). Hosted providers not tried |
 | Live Git connector | Built, tested |
 | Live Google Cloud connectors, `readonly-identity.tf` | Written, **not run** against a real project |
-| `Dockerfile`, `compose.yaml`, CI workflow | Written, **not run** |
+| CI workflow | Built, runs on every push to `main`: tests, labelled incidents, container image |
+| `Dockerfile` | Built and started in CI: key required, readiness, sign-in. No investigation was run inside the container |
+| `compose.yaml` | Written, **not run** |
 | PostgreSQL store, more than one host, single sign-on | Designed only |
 
 Known limits: the request limit counts per process; the second-person rule relies on one key name per person; named time
