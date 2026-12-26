@@ -123,3 +123,10 @@ def test_model_can_add_checks_but_not_unsafe_ones_or_replace_the_fix(plan_for):
     assert "TRUNCATE" not in text and "kubectl delete" not in text
     assert any("77c0de5" in s.proposed_patch_or_command for s in plan.steps)
     assert any(f.rule == "destructive_sql" for f in plan.policy_findings)
+
+
+def test_a_long_note_from_a_model_ends_at_a_word(plan_for):
+    model = ScriptedMockLLMClient({"stage_4_recommend": [{"additional_risks": ["Restoring one field is incomplete. " * 40, "Short one."]}]})
+    long, short = plan_for("dev06", llm_client=model).risk_assessment.risk_factors[-2:]
+    assert short == "Short one. (Suggested by the language model)"
+    assert long.endswith(" … (Suggested by the language model)") and long.split(" …")[0].split()[-1] in {"Restoring", "one", "field", "is", "incomplete."}

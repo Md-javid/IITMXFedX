@@ -80,6 +80,7 @@ class UsageDeclaration(BaseModel):
     model_version: str
     temperature: float | None
     seed: int
+    model_request_settings: dict[str, Any] = Field(default_factory=dict, description="Settings sent to the language model with every call. Empty when no model was configured")
     max_steps: int
     config_snapshot: dict[str, Any]
     config_sha256: str
@@ -101,6 +102,13 @@ class UsageDeclaration(BaseModel):
     injection_attempts_blocked: int = Field(default=0, ge=0)
     external_services_used: list[ExternalServiceRecord] = Field(default_factory=list)
     open_source_attributions: list[OpenSourceAttribution] = Field(default_factory=list)
+
+    @property
+    def settings_text(self) -> str:
+        """The settings in words. With a model, only what was sent to it."""
+        if not self.model_request_settings:
+            return f"seed {self.seed}, temperature {self.temperature}"
+        return "sent to the model: " + ", ".join(f"{key} {value}" for key, value in self.model_request_settings.items())
 
 
 class StageTraceEvent(BaseModel):

@@ -99,7 +99,7 @@ def render_markdown_report(package: ApprovalPackage, usage: UsageDeclaration) ->
     model = "No language model was used. The deterministic engine produced this result." if usage.total_llm_calls == 0 else f"{usage.model_provider} / {usage.model_name} ({usage.model_version}), {usage.total_llm_calls} calls, {usage.total_input_tokens} input and {usage.total_output_tokens} output tokens ({usage.token_accounting.replace('_', ' ')})."
     out += _bullets(
         [
-            model, f"Seed {usage.seed}, temperature {usage.temperature}, configuration {usage.config_sha256[:12]}.", f"Read-only tool calls: {usage.total_tool_calls}.",
+            model, f"{usage.settings_text[0].upper()}{usage.settings_text[1:]}. Configuration {usage.config_sha256[:12]}.", f"Read-only tool calls: {usage.total_tool_calls}.",
             f"Knowledge catalogue {usage.knowledge_catalog.get('mechanisms_version', '')} ({usage.knowledge_catalog.get('mechanisms_sha256', '')[:12]}).",
         ]
     )

@@ -124,6 +124,7 @@ class IncidentDetector:
             user_prompt=user_prompt,
             local_context={"signal": clean_signal, "reviewer_feedback": reviewer_feedback},
             expected_schema=DetectionResult,
+            known_fields={"signal_id": clean_signal.signal_id},
         )
         parsed = {k: v for k, v in dict(response.parsed_json).items() if k in DetectionResult.model_fields}
         parsed["signal_id"] = clean_signal.signal_id

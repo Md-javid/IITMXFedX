@@ -1,0 +1,48 @@
+Reasoning trace run-0697a368
+Incident  INC-2026-0101
+Started   2026-12-26T06:34:51.635798+00:00
+Completed 2026-12-26T06:35:53.982373+00:00
+Gate      PENDING_HUMAN_APPROVAL
+
+STAGES
+[2026-12-26T06:34:56.542751+00:00] stage_1_detect: Classified the alert as true incident, class schema_or_data_contract_change, severity P2.
+[2026-12-26T06:35:45.204026+00:00] stage_2_investigate: Made 5 read-only check(s): logs_tool, schema_registry_tool, metrics_tool, repo_git_tool, cloud_config_tool. Stopped because converged cause established.
+[2026-12-26T06:35:48.641876+00:00] stage_3_diagnose: Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg, at 2026-12-16 08:09 UTC, 77 s before the failure began. The commit history also records this change. This led to a failure in 'shipment-events-ingestor': expected field or column is missing. The error was: "Schema deserialization failed for topic prod.shipment.events.v2: KeyError('package_weight_kg') - required field missing in payload (schema_version=5)". Confidence 0.95.
+[2026-12-26T06:35:53.953876+00:00] stage_4_recommend: Recommended: restore field package_weight_kg in 'prod.shipment.events.v2-value'. The contract 'prod.shipment.events.v2-value' gains a new version. It is read by shipment-events-ingestor, eta-prediction-feature-store, billing-reconciliation-job. Risk medium. 4 step(s) proposed, none executed.
+[2026-12-26T06:35:53.982373+00:00] stage_5_package_and_halt: Built package PKG-INC-2026-0101-run-0697a368, revision 1, and stopped at PENDING_HUMAN_APPROVAL. Nothing was executed.
+
+INVESTIGATION
+Step 1 [2026-12-26T06:34:58.940320+00:00] logs_tool(service="shipment-events-ingestor", level="ERROR", limit=20)
+  Why:      Querying application logs for shipment-events-ingestor to inspect the exact deserialization error messages and stack traces.
+  Got:      EV-001. EV-001: Retrieved 3 of 3 log entries (3 ERROR/FATAL, 0 WARN) from pipeline.jsonl.
+  Belief:   H-01 0.68 -> 0.42 investigating. Expected field or column is missing in 'shipment-events-ingestor'. This is what the error reports directly. It describes the failing condition, not necessarily what triggered it.
+  Belief:   H-03 0.25 -> 0.05 refuted. Errors or a sustained metric breach show a real, continuing failure.
+  Then:     continue investigation
+Step 2 [2026-12-26T06:35:01.801089+00:00] schema_registry_tool(subject="prod.shipment.events.v2")
+  Why:      EV-001 indicates schema deserialization errors and missing fields from upstream service 'shipment-producer-api'. To verify whether an upstream schema change occurred, I should query the schema registry for 'prod.shipment.events.v2'.
+  Got:      EV-002. EV-002: Inspected 1 schema subject(s); 1 exhibit breaking schema/data-contract drift.
+  Belief:   H-01 0.42 -> 0.85 investigating. Logs in EV-001 explicitly show KeyError for 'package_weight_kg' and type mismatch for 'declared_value' coming from shipment-producer-api.
+  Belief:   H-01 0.85 -> 0.92 supported. Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg. It happened 77 s before the failure began. The error names 'prod.shipment.events.v2', which this change touched. It removed field package_weight_kg, which can cause: expected field or column is missing.
+  Then:     continue investigation
+Step 3 [2026-12-26T06:35:06.311573+00:00] metrics_tool(service="shipment-events-ingestor")
+  Why:      The model proposed stopping before checking what changed. Continuing: When did it start, and is it still happening? Reading metrics to fix the onset time.
+  Got:      EV-003. EV-003: Analyzed 2 metric series (2 sustained breach, 0 recovered/transient).
+  Belief:   H-01 0.92 -> 0.98 supported. Fully corroborated by schema registry version history (EV-002) and runtime error logs (EV-001).
+  Belief:   H-01 0.98 -> 0.95 supported. Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg. It happened 77 s before the failure began. The error names 'prod.shipment.events.v2', which this change touched. It removed field package_weight_kg, which can cause: expected field or column is missing.
+  Belief:   H-02 0.35 -> 0.12 inconclusive. No retrieved change or error supports this explanation.
+  Then:     continue investigation
+Step 4 [2026-12-26T06:35:10.962424+00:00] repo_git_tool(action="inspect")
+  Why:      The model proposed stopping before checking what changed. Continuing: What changed in the code? Checking recent commits for causes of expected field or column is missing.
+  Got:      EV-004, EV-005. EV-004: Retrieved 1 recent git commit(s) and diffs. | EV-005: Read 1 repository source/SQL file(s): consumer_ingest.py.
+  Belief:   H-01 0.95 -> 0.98 supported. Fully corroborated across logs (EV-001), schema registry diff (EV-002), and error metrics (EV-003), confirming exact field removal and type changes in schema version 5.
+  Belief:   H-01 0.98 -> 0.95 supported. Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg. It happened 77 s before the failure began. The error names 'prod.shipment.events.v2', which this change touched. It removed field package_weight_kg, which can cause: expected field or column is missing. CF-02 records the same change in another system.
+  Then:     continue investigation
+Step 5 [2026-12-26T06:35:45.204026+00:00] cloud_config_tool(resource="shipment-events-ingestor", include_audit_logs=true)
+  Why:      The model proposed stopping before checking what changed. Continuing: What changed in the platform? Checking IAM, audit log, configuration and service health for causes of expected field or column is missing.
+  Got:      EV-006. EV-006: Inspected 1 cloud config file(s): 0 IAM binding(s), 0 audit event(s), 0 config diff(s), 2 service health record(s).
+  Belief:   H-01 0.95 -> 0.98 supported. Corroborated by schema registry changes, git commit diffs, consumer code, and error logs.
+  Belief:   H-01 0.98 -> 0.95 supported. Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg. It happened 77 s before the failure began. The error names 'prod.shipment.events.v2', which this change touched. It removed field package_weight_kg, which can cause: expected field or column is missing. CF-02 records the same change in another system.
+  Then:     converged stop
+
+SECURITY EVENTS
+none

@@ -13,6 +13,7 @@ back. Nothing in this repository can apply a change.
 |---|---|
 | Design document (3 pages) | [docs/DESIGN_DOC.md](docs/DESIGN_DOC.md), [PDF](submission/Design_Document.pdf) |
 | Approval packages, reasoning traces and usage declarations | [submission/incidents](submission/incidents) |
+| The same incidents, reviewed by a hosted language model | [submission/incidents_gemini](submission/incidents_gemini) |
 | Evaluation, with its weaknesses | [docs/EVALUATION.md](docs/EVALUATION.md) |
 | Full architecture and build status | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Prompts | [docs/PROMPT_CATALOG.md](docs/PROMPT_CATALOG.md) |
@@ -84,8 +85,13 @@ answers with one. `compose.yaml` is included, but has not been run yet.
 
 The default engine is deterministic and makes no model calls. To add a model as a reviewer, copy `.env.example` to `.env` and
 set `LLM_PROVIDER` (`openai`, `anthropic`, `gemini` or `openai_compatible`), `LLM_MODEL` and the key. A model can lower
-confidence, raise alternatives and add risks and checks. It cannot raise confidence, change the cause or the fix, or cite
-evidence that was not retrieved.
+the confidence of the diagnosis, raise alternatives and add risks and checks. It cannot raise that confidence, change the
+cause or the fix, or cite evidence that was not retrieved. The first triage is then the model's own, and its severity is
+carried into the diagnosis.
+
+Masked evidence is sent to the provider, and every run and `evaluate` command then makes paid calls. The test suite ignores
+these settings and never calls a provider. If the provider refuses, fails or cuts an answer off, the engine's result is used
+and the failure is recorded in the usage declaration.
 
 ## Rules, and where the code enforces them
 

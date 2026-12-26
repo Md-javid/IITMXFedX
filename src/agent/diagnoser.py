@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import textwrap
 from typing import Any
 
 from src.agent.analysis import analyse_incident
@@ -174,9 +175,10 @@ class EvidenceCitationVerifier:
             quotes.append({**quote, "verified": ok})
         cited = " ".join(text_of(e) for e in payload.get("root_cause_evidence_ids") or []).lower()
         known = {n.lower() for n in own_names}
+        retrieved = {e.lower() for e in evidence_store.all_ids()}  # A model may cite inside the sentence. An invented id is still reported.
         terms = sorted(
             t for t in identifiers(str(payload.get("primary_root_cause") or ""))
-            if t not in cited and t not in known and not any(t in n or n in t for n in known)
+            if t not in cited and t not in retrieved and t not in known and not any(t in n or n in t for n in known)
         )
         return {**payload, "evidence_quotes": quotes}, len(quotes), verified, terms
 
@@ -267,7 +269,7 @@ class RootCauseDiagnoser:
         if unsupported:
             notes.append(f"Named items that do not occur in the cited evidence: {', '.join(unsupported[:5])}.")
         accepted = bool(statement) and not notes
-        notes += [str(n)[:300] for n in (model.get("objections") or []) if isinstance(n, str)][:3]
+        notes += [textwrap.shorten(n, 400, placeholder=" …") for n in (model.get("objections") or []) if isinstance(n, str)][:3]
         if not agrees:
             notes.append(f"Classified the failure as '{domain}', which differs from the evidence-based class '{payload['failure_domain']}'.")
 

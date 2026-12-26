@@ -1,0 +1,692 @@
+{
+  "schema_version": "2.0",
+  "content_digest": "36816448412cf6bcdc17e52bf0ea587e1e84bebce18c8a692e2d7feda1aaed23",
+  "package_id": "PKG-INC-2026-0101-run-0697a368",
+  "run_id": "run-0697a368",
+  "incident_id": "INC-2026-0101",
+  "revision": 1,
+  "parent_package_id": null,
+  "requested_by": "",
+  "reviewer_feedback_incorporated": null,
+  "revision_note": "",
+  "source_scenario_dir": "sandbox_scenarios/scenario_01_schema_drift",
+  "generated_at": "2026-12-26T06:35:53.954876+00:00",
+  "execution_level": 2,
+  "status": "PENDING_HUMAN_APPROVAL",
+  "auto_executed": false,
+  "supported_human_actions": [
+    "APPROVE",
+    "REJECT",
+    "SEND_BACK"
+  ],
+  "signal": {
+    "signal_id": "INC-2026-0101",
+    "source": "cloud_monitoring_alert",
+    "title": "High Deserialization Failure Rate on shipment-events-ingestor",
+    "description": "Streaming ingestion job shipment-events-ingestor is failing 98.4% of incoming shipment_events messages with KeyError on expected weight column and schema mismatch exceptions.",
+    "timestamp": "2026-12-16T08:15:00Z",
+    "service": "shipment-events-ingestor",
+    "environment": "production",
+    "severity_hint": "P2",
+    "alert_type": "pipeline_failure",
+    "metrics_snapshot": {
+      "error_rate": 0.984,
+      "threshold": 0.01,
+      "current_value": 0.984,
+      "dlq_messages_per_min": 4120,
+      "duration_seconds": 900
+    },
+    "tags": {
+      "team": "data-platform",
+      "pipeline": "shipment-tracking",
+      "topic": "prod.shipment.events.v2"
+    },
+    "raw_payload": {}
+  },
+  "detection": {
+    "signal_id": "INC-2026-0101",
+    "classification": "TRUE_INCIDENT",
+    "is_true_incident": true,
+    "failure_domain": "schema_or_data_contract_change",
+    "secondary_domains": [
+      "data_pipeline_failure"
+    ],
+    "severity": "P2",
+    "rationale": "Streaming ingestion job shipment-events-ingestor is experiencing a 98.4% error rate due to deserialization failures (KeyError on expected weight column and schema mismatch exceptions) over a 15-minute duration, alongside 4,120 DLQ messages per minute (SIGNAL-INPUT). This points to an upstream producer breaking the expected data contract.",
+    "initial_confidence": 0.95,
+    "indicators_observed": [
+      "98.4% error rate on shipment-events-ingestor streaming job",
+      "KeyError on expected weight column",
+      "Schema mismatch exceptions",
+      "4120 DLQ messages per minute"
+    ],
+    "recommended_first_checks": [
+      "Inspect recent upstream producer code changes or schema registry updates for topic prod.shipment.events.v2 (SIGNAL-INPUT)",
+      "Examine sample payloads arriving in the Dead Letter Queue (DLQ) to verify the missing or modified weight field",
+      "Review the data contract configuration deployed in the shipment-events-ingestor service"
+    ]
+  },
+  "diagnosis": {
+    "is_true_incident": true,
+    "failure_domain": "schema_or_data_contract_change",
+    "severity": "P2",
+    "epistemic_status": "HIGH_CONFIDENCE",
+    "primary_root_cause": "Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg, at 2026-12-16 08:09 UTC, 77 s before the failure began. The commit history also records this change. This led to a failure in 'shipment-events-ingestor': expected field or column is missing. The error was: \"Schema deserialization failed for topic prod.shipment.events.v2: KeyError('package_weight_kg') - required field missing in payload (schema_version=5)\".",
+    "root_cause_evidence_ids": [
+      "EV-002",
+      "EV-004",
+      "EV-001",
+      "EV-003"
+    ],
+    "causal_chain": [
+      {
+        "step_order": 1,
+        "stage_label": "TRIGGER",
+        "component": "prod.shipment.events.v2-value",
+        "description": "Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg",
+        "timestamp": "2026-12-16T08:09:45Z",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "step_order": 2,
+        "stage_label": "PROPAGATION",
+        "component": "shipment-events-ingestor",
+        "description": "Schema deserialization failed for topic prod.shipment.events.v2: KeyError('package_weight_kg') - required field missing in payload (schema_version=5)",
+        "timestamp": "2026-12-16T08:11:02Z",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "step_order": 3,
+        "stage_label": "SYMPTOM",
+        "component": "shipment-events-ingestor",
+        "description": "ingestor_deserialization_error_rate moved from 0.001 to 0.984 and has not recovered.",
+        "timestamp": "2026-12-16T08:12:00Z",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "step_order": 4,
+        "stage_label": "SYMPTOM",
+        "component": "shipment-events-ingestor",
+        "description": "dlq_inflow_rate moved from 2 to 4120 and has not recovered.",
+        "timestamp": "2026-12-16T08:12:00Z",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      }
+    ],
+    "incident_timeline": [
+      {
+        "timestamp": "2026-12-16T08:08:30Z",
+        "source": "commit:e41b9c20",
+        "event_type": "CODE_COMMIT",
+        "summary": "Commit e41b9c20 (\"chore(schema): rename package_weight_kg to gross_weight_kilograms and stringify…\") renamed field package_weight_kg to gross_weight_kilograms in schemas/shipment_event.avsc",
+        "evidence_ids": [
+          "EV-004"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T08:09:45Z",
+        "source": "schema:version 5",
+        "event_type": "SCHEMA_CHANGE",
+        "summary": "Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T08:11:02Z",
+        "source": "logs:shipment-events-ingestor",
+        "event_type": "ERROR",
+        "summary": "Schema deserialization failed for topic prod.shipment.events.v2: KeyError('package_weight_kg') - required field missing in payload (schema_version=5)",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T08:11:15Z",
+        "source": "logs:shipment-events-ingestor",
+        "event_type": "ERROR",
+        "summary": "Type mismatch on field 'declared_value': expected float64/double, received string '149.99'. Routing record to dead-letter queue.",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T08:12:00Z",
+        "source": "metrics:shipment-events-ingestor",
+        "event_type": "METRIC_BREACH",
+        "summary": "ingestor_deserialization_error_rate moved from 0.001 to 0.984 (threshold 0.01) and has not recovered.",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T08:12:00Z",
+        "source": "metrics:shipment-events-ingestor",
+        "event_type": "METRIC_BREACH",
+        "summary": "dlq_inflow_rate moved from 2 to 4120 (threshold 50) and has not recovered.",
+        "evidence_ids": [
+          "EV-003"
+        ]
+      },
+      {
+        "timestamp": "2026-12-16T08:13:40Z",
+        "source": "logs:shipment-events-ingestor",
+        "event_type": "FATAL",
+        "summary": "Dead-letter queue threshold breached (4120 msgs/min). Batch checkpoint halted to prevent corrupt BigQuery load.",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      }
+    ],
+    "confidence_score": 0.95,
+    "confidence_rationale": "Best explanation scores 1.00 (timing 1.00, scope 1.00, mechanism 1.00). 5 independent source(s) returned usable data. No other candidate comes close. The change is recorded in more than one system. This is a heuristic score, not a probability.",
+    "alternative_hypotheses": [
+      {
+        "hypothesis_id": "H-02",
+        "statement": "A pipeline orchestration, dependency, or execution-runtime error caused 'shipment-events-ingestor' to fail.",
+        "status": "INCONCLUSIVE",
+        "rationale": "No retrieved change or error supports this explanation.",
+        "evidence_ids": []
+      },
+      {
+        "hypothesis_id": "H-03",
+        "statement": "The alert on 'shipment-events-ingestor' is a transient spike or false alarm that recovered without lasting impact.",
+        "status": "REFUTED",
+        "rationale": "Errors or a sustained metric breach show a real, continuing failure.",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003"
+        ]
+      }
+    ],
+    "unverified_claims": [],
+    "missing_evidence": [],
+    "citation_verification": {
+      "total_citations_checked": 21,
+      "valid_citations": 21,
+      "invalid_citations_removed": [],
+      "unverified_claims_flagged": [],
+      "all_claims_cited": true,
+      "quotes_checked": 4,
+      "quotes_verified": 4,
+      "unsupported_terms": []
+    },
+    "analysis_status": "determined",
+    "canonical_class": "schema_or_data_contract_change",
+    "contributing_domains": [],
+    "mechanism": "missing_field",
+    "mechanism_title": "Expected field or column is missing",
+    "fault_service": "shipment-events-ingestor",
+    "onset": {
+      "timestamp": "2026-12-16T08:11:02Z",
+      "determined_by": "first error in shipment-events-ingestor",
+      "evidence_id": "EV-001"
+    },
+    "root_cause_change": {
+      "source": "schema",
+      "reference": "version 5",
+      "title": "Schema 'prod.shipment.events.v2-value'",
+      "component": "prod.shipment.events.v2-value",
+      "effect": "field_removed",
+      "target": "package_weight_kg",
+      "before": "package_weight_kg",
+      "after": null,
+      "path": "",
+      "principal": "",
+      "consumers": [
+        "shipment-events-ingestor",
+        "eta-prediction-feature-store",
+        "billing-reconciliation-job"
+      ],
+      "occurred_at": "2026-12-16T08:09:45Z",
+      "evidence_id": "EV-002"
+    },
+    "evidence_quotes": [
+      {
+        "claim": "Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg",
+        "quote": "package_weight_kg",
+        "evidence_id": "EV-002",
+        "verified": true
+      },
+      {
+        "claim": "Commit e41b9c20 (\"chore(schema): rename package_weight_kg to gross_weight_kilograms and stringify…\") renamed field package_weight_kg to gross_weight_kilograms in schemas/shipment_event.avsc",
+        "quote": "{\"name\": \"package_weight_kg\", \"type\": \"double\"}",
+        "evidence_id": "EV-004",
+        "verified": true
+      },
+      {
+        "claim": "'shipment-events-ingestor' was failing",
+        "quote": "Schema deserialization failed for topic prod.shipment.events.v2: KeyError('package_weight_kg') - required field missing in payload (schema_version=5)",
+        "evidence_id": "EV-001",
+        "verified": true
+      },
+      {
+        "claim": "ingestor_deserialization_error_rate left its normal range",
+        "quote": "ingestor_deserialization_error_rate",
+        "evidence_id": "EV-003",
+        "verified": true
+      }
+    ],
+    "cause_candidates": [
+      {
+        "candidate_id": "CF-01",
+        "kind": "change",
+        "description": "Schema 'prod.shipment.events.v2-value' version 5 removed field package_weight_kg",
+        "occurred_at": "2026-12-16T08:09:45Z",
+        "relative_to_onset": "at 2026-12-16 08:09 UTC, 77 s before the failure began",
+        "score": 1.0,
+        "timing": 1.0,
+        "scope": 1.0,
+        "mechanism": 1.0,
+        "verdict": "leading",
+        "reasons": [
+          "It happened 77 s before the failure began.",
+          "The error names 'prod.shipment.events.v2', which this change touched.",
+          "It removed field package_weight_kg, which can cause: expected field or column is missing.",
+          "CF-02 records the same change in another system."
+        ],
+        "evidence_ids": [
+          "EV-002"
+        ]
+      },
+      {
+        "candidate_id": "CF-02",
+        "kind": "change",
+        "description": "Commit e41b9c20 (\"chore(schema): rename package_weight_kg to gross_weight_kilograms and stringify…\") renamed field package_weight_kg to gross_weight_kilograms in schemas/shipment_event.avsc",
+        "occurred_at": "2026-12-16T08:08:30Z",
+        "relative_to_onset": "at 2026-12-16 08:08 UTC, 3 min before the failure began",
+        "score": 1.0,
+        "timing": 1.0,
+        "scope": 1.0,
+        "mechanism": 1.0,
+        "verdict": "same_cause",
+        "reasons": [
+          "It happened 3 min before the failure began.",
+          "The error names 'package_weight_kg', which this change touched.",
+          "It renamed field package_weight_kg to gross_weight_kilograms, which can cause: expected field or column is missing.",
+          "CF-01 records the same change in another system."
+        ],
+        "evidence_ids": [
+          "EV-004"
+        ]
+      },
+      {
+        "candidate_id": "OBSERVED",
+        "kind": "symptom",
+        "description": "Expected field or column is missing in 'shipment-events-ingestor'",
+        "occurred_at": "2026-12-16T08:11:02Z",
+        "relative_to_onset": "at 08:11 UTC, as the failure began",
+        "score": 0.5,
+        "timing": 1.0,
+        "scope": 1.0,
+        "mechanism": 0.5,
+        "verdict": "consistent",
+        "reasons": [
+          "This is what the error reports directly. It describes the failing condition, not necessarily what triggered it."
+        ],
+        "evidence_ids": [
+          "EV-001"
+        ]
+      }
+    ],
+    "model_review": {
+      "model": "gemini-3.5-flash-lite",
+      "statement": "An upstream schema update to 'prod.shipment.events.v2-value' version 5 at 2026-12-16 08:09:45 UTC introduced a breaking change by removing 'package_weight_kg' and modifying the type of 'declared_value', directly causing deserialization failures and KeyError exceptions in 'shipment-events-ingestor'.",
+      "failure_domain": "schema_or_data_contract_change",
+      "agrees_with_engine": true,
+      "accepted": true,
+      "notes": []
+    }
+  },
+  "remediation": {
+    "advisory_only": true,
+    "summary": "Recommended: restore field package_weight_kg in 'prod.shipment.events.v2-value'. The contract 'prod.shipment.events.v2-value' gains a new version. It is read by shipment-events-ingestor, eta-prediction-feature-store, billing-reconciliation-job.",
+    "steps": [
+      {
+        "step_number": 1,
+        "title": "Hold rejected records for replay",
+        "action_type": "containment_proposal",
+        "target_component": "shipment-events-ingestor",
+        "description": "Send records that fail to parse to a dead-letter store so that nothing is lost while the contract is repaired.",
+        "proposed_patch_or_command": "# Proposal for review. Not executed.\n# Send records that fail to parse to a dead-letter store so that nothing is lost while the contract is repaired.\n# Optional. It limits harm while the fix is reviewed.",
+        "requires_downtime": false,
+        "estimated_duration_minutes": 10,
+        "executed": false,
+        "phase": "contain",
+        "owner": "On-call engineer",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "step_number": 2,
+        "title": "Restore field package_weight_kg in 'prod.shipment.events.v2-value'",
+        "action_type": "schema_contract_patch",
+        "target_component": "prod.shipment.events.v2-value",
+        "description": "Publish a new version of 'prod.shipment.events.v2-value' that carries package_weight_kg again. An optional field keeps consumers of the current version working. The producer must then fill the field.",
+        "proposed_patch_or_command": "# Proposal for review. Not executed.\n# Field to put in the next version of 'prod.shipment.events.v2-value':\n{\n  \"name\": \"package_weight_kg\",\n  \"type\": [\n    \"null\",\n    \"double\"\n  ],\n  \"default\": null\n}",
+        "requires_downtime": false,
+        "estimated_duration_minutes": 45,
+        "executed": false,
+        "phase": "fix",
+        "owner": "Owner of the 'prod.shipment.events.v2-value' contract",
+        "evidence_ids": [
+          "EV-002",
+          "EV-001"
+        ]
+      },
+      {
+        "step_number": 3,
+        "title": "Reprocess the affected window",
+        "action_type": "data_backfill_proposal",
+        "target_component": "shipment-events-ingestor",
+        "description": "Once the fix is confirmed, rerun 'shipment-events-ingestor' for data from 2026-12-16T08:11:02Z until the fix took effect. Check first that a rerun replaces rows and does not add duplicates.",
+        "proposed_patch_or_command": "# Proposal for review. Not executed.\n# Service: shipment-events-ingestor\n# Window:  2026-12-16T08:11:02Z until the fix is confirmed\n# Compare source and target row counts for the window before and after.",
+        "requires_downtime": false,
+        "estimated_duration_minutes": 60,
+        "executed": false,
+        "phase": "fix",
+        "owner": "Owner of shipment-events-ingestor",
+        "evidence_ids": [
+          "EV-001"
+        ]
+      },
+      {
+        "step_number": 4,
+        "title": "Block incompatible contract changes",
+        "action_type": "prevention_proposal",
+        "target_component": "shipment-events-ingestor",
+        "description": "Enforce backward compatibility in the schema registry and run consumer contract tests before a producer releases.",
+        "proposed_patch_or_command": "# Proposal for review. Not executed.\n# Track as separate work after recovery. It is not needed to resolve this incident.",
+        "requires_downtime": false,
+        "estimated_duration_minutes": 240,
+        "executed": false,
+        "phase": "prevent",
+        "owner": "Owner of shipment-events-ingestor",
+        "evidence_ids": [
+          "EV-002"
+        ]
+      }
+    ],
+    "risk_assessment": {
+      "overall_risk": "MEDIUM",
+      "risk_factors": [
+        "Consumers that already moved to the new contract must keep working with the restored field.",
+        "The registry change has no effect until the producer writes the field.",
+        "Watch for: consumers that already moved to the new contract.",
+        "The schema update in v5 also modified 'declared_value' from 'double' to 'string', causing simultaneous type mismatch errors that will not be resolved by solely restoring 'package_weight_kg' (EV-001, EV-002). (Suggested by the language model)"
+      ],
+      "mitigations": [
+        "Test the proposed version against the registry's compatibility rule before publishing.",
+        "Release the producer to one partition or instance first.",
+        "Ensure the schema remediation or consumer code update also addresses the 'declared_value' type change (from string back to double, or update consumers to accept string) to prevent secondary deserialization failures (EV-001, EV-002). (Suggested by the language model)"
+      ]
+    },
+    "blast_radius": {
+      "affected_services": [
+        "shipment-events-ingestor"
+      ],
+      "downstream_consumers": [
+        "eta-prediction-feature-store",
+        "billing-reconciliation-job"
+      ],
+      "estimated_impact_scope": "The change touches prod.shipment.events.v2-value. 2 downstream consumer(s) are named in the evidence.",
+      "change_window_recommendation": "Next staffed change window, once approved."
+    },
+    "validation_checks": [
+      {
+        "check_name": "The proposed schema is compatible",
+        "method": "Submit it to the registry's compatibility endpoint, which tests a schema without registering it.",
+        "expected_outcome": "The registry reports that the schema is compatible.",
+        "verification_query_or_command": "curl -s -X POST \"$SCHEMA_REGISTRY_URL/compatibility/subjects/prod.shipment.events.v2-value/versions/latest\" -H \"Content-Type: application/vnd.schemaregistry.v1+json\" --data @proposed_schema.json",
+        "phase": "pre_change"
+      },
+      {
+        "check_name": "The failure is still active",
+        "method": "Read recent errors from shipment-events-ingestor.",
+        "expected_outcome": "The same error still occurs. If it has stopped, do not make the change.",
+        "verification_query_or_command": "gcloud logging read 'severity>=ERROR \"shipment-events-ingestor\" \"Schema deserialization failed for topic prod.shipment.events.v2: KeyError\"' --freshness=30m --limit=20",
+        "phase": "pre_change"
+      },
+      {
+        "check_name": "The change resolves the failure in staging",
+        "method": "Apply the change in staging and replay an input that failed, first without the change and then with it.",
+        "expected_outcome": "The error appears without the change and is gone with it: \"Schema deserialization failed for topic prod.shipment.events.v2: KeyError\".",
+        "verification_query_or_command": "# Staging only. Replay one failing input for shipment-events-ingestor and compare the two runs.",
+        "phase": "staging"
+      },
+      {
+        "check_name": "ingestor_deserialization_error_rate is back within its limit",
+        "method": "Evaluate the query 30 minutes after the change.",
+        "expected_outcome": "ingestor_deserialization_error_rate stays at or below 0.01 for 30 minutes. It reached 0.984 during the incident.",
+        "verification_query_or_command": "max_over_time(ingestor_deserialization_error_rate{service=\"shipment-events-ingestor\"}[30m]) <= 0.01",
+        "phase": "post_change"
+      },
+      {
+        "check_name": "dlq_inflow_rate is back within its limit",
+        "method": "Evaluate the query 30 minutes after the change.",
+        "expected_outcome": "dlq_inflow_rate stays at or below 50 for 30 minutes. It reached 4120 during the incident.",
+        "verification_query_or_command": "max_over_time(dlq_inflow_rate{service=\"shipment-events-ingestor\"}[30m]) <= 50",
+        "phase": "post_change"
+      },
+      {
+        "check_name": "The error has stopped",
+        "method": "Read errors from shipment-events-ingestor for 30 minutes after the change.",
+        "expected_outcome": "No new occurrence of the error, and no new type of error.",
+        "verification_query_or_command": "gcloud logging read 'severity>=ERROR \"shipment-events-ingestor\" \"Schema deserialization failed for topic prod.shipment.events.v2: KeyError\"' --freshness=30m --limit=20",
+        "phase": "post_change"
+      },
+      {
+        "check_name": "'eta-prediction-feature-store' is healthy",
+        "method": "Read errors from eta-prediction-feature-store after the change.",
+        "expected_outcome": "No errors that began after the change.",
+        "verification_query_or_command": "gcloud logging read 'severity>=ERROR \"eta-prediction-feature-store\"' --freshness=30m --limit=20",
+        "phase": "post_change"
+      },
+      {
+        "check_name": "'billing-reconciliation-job' is healthy",
+        "method": "Read errors from billing-reconciliation-job after the change.",
+        "expected_outcome": "No errors that began after the change.",
+        "verification_query_or_command": "gcloud logging read 'severity>=ERROR \"billing-reconciliation-job\"' --freshness=30m --limit=20",
+        "phase": "post_change"
+      },
+      {
+        "check_name": "Verify absence of declared_value type mismatch errors",
+        "method": "Read recent error logs from shipment-events-ingestor for type mismatch issues. (Suggested by the language model)",
+        "expected_outcome": "No occurrences of type mismatch errors on the 'declared_value' field.",
+        "verification_query_or_command": "gcloud logging read 'severity>=ERROR \"shipment-events-ingestor\" \"Type mismatch on field 'declared_value'\"' --freshness=30m --limit=20",
+        "phase": "post_change"
+      }
+    ],
+    "rollback_plan": [
+      {
+        "step_number": 1,
+        "trigger_condition": "ingestor_deserialization_error_rate is still above 0.01 15 minutes after the change, or it gets worse than the incident's 0.984.",
+        "description": "Return the subject to the version that is current now, and keep consumers on tolerant parsing.",
+        "proposed_command_or_patch": "# Proposal for review. Not executed.\n# Re-register the version 5 definition of 'prod.shipment.events.v2-value' as the next version. Registry versions are never deleted."
+      },
+      {
+        "step_number": 2,
+        "trigger_condition": "A new type of error appears in shipment-events-ingestor after the change.",
+        "description": "Stop the rollout, undo the change as in rollback step 1, and send this package back with what was seen.",
+        "proposed_command_or_patch": "gcloud logging read 'severity>=ERROR \"shipment-events-ingestor\"' --freshness=15m --limit=20"
+      }
+    ],
+    "prerequisites": [
+      "The producing team agrees to fill the restored field.",
+      "Approval from: Data contract owner.",
+      "Approval from: Consumers of the contract: shipment-events-ingestor, eta-prediction-feature-store, billing-reconciliation-job."
+    ],
+    "evidence_ids": [
+      "EV-002",
+      "EV-004",
+      "EV-001",
+      "EV-003"
+    ],
+    "strategy": "restore_contract",
+    "production_change_proposed": true,
+    "options": [
+      {
+        "option_id": "A",
+        "title": "Restore field package_weight_kg in 'prod.shipment.events.v2-value'",
+        "approach": "Publish a new version of 'prod.shipment.events.v2-value' that carries package_weight_kg again. An optional field keeps consumers of the current version working. The producer must then fill the field.",
+        "advantages": [
+          "Repairs every consumer at once",
+          "Rejected records can be replayed unchanged"
+        ],
+        "disadvantages": [
+          "Needs the producing team to release"
+        ],
+        "risk": "MEDIUM",
+        "time_to_restore": "About 45 minutes after approval",
+        "recommended": true
+      },
+      {
+        "option_id": "B",
+        "title": "Change the consumer",
+        "approach": "Update the failing consumer to read the new contract and to accept both forms during the change.",
+        "advantages": [
+          "Can be released by the consumer's own team"
+        ],
+        "disadvantages": [
+          "Every other consumer needs the same change",
+          "Old and new records must both be handled"
+        ],
+        "risk": "MEDIUM",
+        "time_to_restore": "Hours",
+        "recommended": false
+      },
+      {
+        "option_id": "C",
+        "title": "Take no action",
+        "approach": "Leave the system as it is.",
+        "advantages": [
+          "No risk from a change"
+        ],
+        "disadvantages": [
+          "Records without the expected field keep failing in 'shipment-events-ingestor', and the backlog grows."
+        ],
+        "risk": "HIGH",
+        "time_to_restore": "Unknown",
+        "recommended": false
+      }
+    ],
+    "impact": {
+      "current_impact": "ingestor_deserialization_error_rate moved from 0.001 to 0.984, against a limit of 0.01, and has not recovered. dlq_inflow_rate moved from 2 to 4120, against a limit of 50, and has not recovered. 'shipment-events-ingestor' logged this failure 1 time(s) in the retrieved window. Downstream consumers: eta-prediction-feature-store, billing-reconciliation-job.",
+      "change_impact": "The contract 'prod.shipment.events.v2-value' gains a new version. It is read by shipment-events-ingestor, eta-prediction-feature-store, billing-reconciliation-job.",
+      "impact_of_no_action": "Records without the expected field keep failing in 'shipment-events-ingestor', and the backlog grows.",
+      "affected_metrics": [
+        "ingestor_deserialization_error_rate",
+        "dlq_inflow_rate"
+      ]
+    },
+    "approvals_required": [
+      "Data contract owner",
+      "Consumers of the contract: shipment-events-ingestor, eta-prediction-feature-store, billing-reconciliation-job"
+    ],
+    "policy_findings": [],
+    "residual_unknowns": [
+      "The draft plan is incomplete because it fails to address the breaking type change on 'declared_value' (modified from double to string in version 5), which is actively triggering type mismatch errors and routing records to the dead-letter queue alongside the missing field error (EV-001, EV-002). (Suggested by the language model)"
+    ]
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T08:11:02Z",
+      "summary": "Retrieved 3 of 3 log entries (3 ERROR/FATAL, 0 WARN) from pipeline.jsonl.",
+      "snippet": "[2026-12-16T08:11:02Z] [ERROR] [shipment-events-ingestor] Schema deserialization failed for topic prod.shipment.events.v2: KeyError('package_weight_kg') - required field missing in payload (schema_version=5) | meta={\"upstream_service\": \"shipment-producer-api\"}\n[2026-12-16T08:11:15Z] [ERROR] [shipment-events-ingestor] T... [truncated]",
+      "content_sha256": "28855a15541bafca1f7dd717ed8312b304a69407f4954e7ffb69042dd0e19704",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "schema_registry_tool",
+      "source_system": "schema_registry_sandbox",
+      "artifact_type": "schema_registry_diff",
+      "timestamp": "2026-12-16T08:09:45Z",
+      "summary": "Inspected 1 schema subject(s); 1 exhibit breaking schema/data-contract drift.",
+      "snippet": "Subject: prod.shipment.events.v2-value (compatibility=NONE, owner=shipment-producer-team, consumers=['shipment-events-ingestor', 'eta-prediction-feature-store', 'billing-reconciliation-job'], updated=2026-12-16T08:09:45Z)\n  v4 -> v5 at 2026-12-16T08:09:45Z: breaking_change=True | removed=['package_weight_kg'] | added=[... [truncated]",
+      "content_sha256": "7ddcc2671d13cd59a962e1c883f83977f2ce3e2baedd57d70ff9730cb53db7ee",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "metrics_tool",
+      "source_system": "cloud_monitoring_sandbox",
+      "artifact_type": "metric_timeseries",
+      "timestamp": "2026-12-16T08:12:00Z",
+      "summary": "Analyzed 2 metric series (2 sustained breach, 0 recovered/transient).",
+      "snippet": "Metric ingestor_deserialization_error_rate (service=shipment-events-ingestor, unit=ratio): baseline=0.001, peak=0.984, latest=0.984, threshold=0.01, state=SUSTAINED_BREACH, breach_onset=2026-12-16T08:12:00Z, window=[2026-12-16T08:00:00Z .. 2026-12-16T08:15:00Z]. Sustained near-100% failure starting immediately after 08... [truncated]",
+      "content_sha256": "682990dd0cb6476560adbf72b4c04b043dfc72c7966d2f3f4f04e131253ce412",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-004",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "git_commit_history",
+      "timestamp": "2026-12-16T08:08:30Z",
+      "summary": "Retrieved 1 recent git commit(s) and diffs.",
+      "snippet": "Commit e41b9c20f8 | 2026-12-16T08:08:30Z | author=upstream-producer-ci | msg=chore(schema): rename package_weight_kg to gross_weight_kilograms and stringify declared_value\n  files_changed=['schemas/shipment_event.avsc']\n  diff:\n--- a/schemas/shipment_event.avsc\n+++ b/schemas/shipment_event.avsc\n- {\"name\": \"package_weig... [truncated]",
+      "content_sha256": "7e39477faaa764e5cfb30f4c6543b3bd924ea1be1dc6c036236b7c0085402280",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-005",
+      "tool_name": "repo_git_tool",
+      "source_system": "git_repository_sandbox",
+      "artifact_type": "repository_source_files",
+      "timestamp": null,
+      "summary": "Read 1 repository source/SQL file(s): consumer_ingest.py.",
+      "snippet": "--- FILE: consumer_ingest.py ---\n\"\"\"Consumer ingestion mapping for shipment_events.\"\"\"\n\ndef transform_event(record: dict) -> dict:\n    return {\n        \"tracking_id\": record[\"tracking_id\"],\n        \"hub_code\": record[\"hub_code\"],\n        \"weight_kg\": float(record[\"package_weight_kg\"]),\n        \"declared_value_usd\": flo... [truncated]",
+      "content_sha256": "48896f87161625b16e1a4d42130deb09a17475b302ba4a2d2732c03537258e4d",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-006",
+      "tool_name": "cloud_config_tool",
+      "source_system": "gcp_cloud_asset_and_iam_sandbox",
+      "artifact_type": "cloud_config_and_iam_state",
+      "timestamp": null,
+      "summary": "Inspected 1 cloud config file(s): 0 IAM binding(s), 0 audit event(s), 0 config diff(s), 2 service health record(s).",
+      "snippet": "=== cloud_config/gcp_resources.json ===\n{\n  \"resources\": [\n    {\n      \"name\": \"shipment-events-ingestor\",\n      \"type\": \"dataflow_streaming_job\",\n      \"region\": \"us-central1\",\n      \"downstream_consumers\": [\n        \"eta-prediction-feature-store\",\n        \"billing-reconciliation-job\"\n      ]\n    }\n  ],\n  \"service_hea... [truncated]",
+      "content_sha256": "834380f0edb078a5bca9c34d2888a4d35cac0f65d2381cf7e77f7680d3f1bf72",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ],
+  "security_summary": {
+    "read_only_enforced": true,
+    "total_redactions": 0,
+    "redactions_by_category": {},
+    "prompt_injections_detected": 0,
+    "read_only_violations_blocked": 0,
+    "security_events": []
+  },
+  "human_decision": null,
+  "decision_history": [],
+  "artifact_paths": {
+    "run_dir": "submission/incidents_gemini/INC-2026-0101_run-0697a368",
+    "approval_package_json": "submission/incidents_gemini/INC-2026-0101_run-0697a368/approval_package.json",
+    "incident_report_md": "submission/incidents_gemini/INC-2026-0101_run-0697a368/incident_report.md",
+    "incident_report_html": "submission/incidents_gemini/INC-2026-0101_run-0697a368/incident_report.html",
+    "trace_json": "submission/incidents_gemini/INC-2026-0101_run-0697a368/trace.json",
+    "trace_log": "submission/incidents_gemini/INC-2026-0101_run-0697a368/trace.log",
+    "usage_declaration_json": "submission/incidents_gemini/INC-2026-0101_run-0697a368/usage_declaration.json"
+  }
+}

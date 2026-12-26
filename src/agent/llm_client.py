@@ -54,6 +54,10 @@ class LLMResponse:
     source: str = "engine"
 
 
+class AnswerUnusable(RuntimeError):
+    """The provider answered, but the answer was refused or cut off. The same question would end the same way."""
+
+
 def _estimate_tokens(text: str) -> int:
     """Token estimate, used only when a provider omits usage data. Runs that use it are labelled "estimated"."""
     if not text:
@@ -101,6 +105,7 @@ class LLMClient:
         self.fallbacks: list[dict[str, str]] = []
         self._resolved_model_version: str = config.model_version
         self._usage_reported = False
+        self._stop_problem: str | None = None
 
     @property
     def resolved_model_version(self) -> str:
@@ -118,6 +123,24 @@ class LLMClient:
             return "not_applicable_no_llm"
         return "provider_reported" if all(c.tokens_reported_by_provider for c in calls) else "estimated"
 
+    def request_settings(self) -> dict[str, Any]:
+        """The settings that are really sent, under the names the provider uses. The usage declaration repeats them.
+
+        Hosted reasoning models reject a temperature, and Anthropic has no seed. Sending either would fail the request, and
+        declaring one that was not sent would be wrong.
+        """
+        cfg, effort = self.config, self.config.reasoning_effort
+        if cfg.provider == "anthropic":
+            return {"max_tokens": cfg.max_output_tokens, **({"output_config": {"effort": effort}} if effort else {})}
+        if cfg.provider == "gemini":
+            return {"maxOutputTokens": cfg.max_output_tokens, "seed": cfg.seed, **({"thinkingConfig": {"thinkingLevel": effort}} if effort else {})}
+        common = {"seed": cfg.seed, **({"reasoning_effort": effort} if effort else {})}
+        if cfg.provider == "openai":
+            return {"max_completion_tokens": cfg.max_output_tokens, **common}
+        if cfg.provider == "openai_compatible":
+            return {"max_tokens": cfg.max_output_tokens, **common, **({"temperature": cfg.temperature} if cfg.temperature is not None else {})}
+        return {}
+
     def register_local_handler(
         self, stage: str, handler: Callable[[dict[str, Any]], dict[str, Any]]
     ) -> None:
@@ -131,11 +154,13 @@ class LLMClient:
         user_prompt: str,
         local_context: dict[str, Any] | None = None,
         expected_schema: type[Any] | None = None,
+        known_fields: dict[str, Any] | None = None,
     ) -> LLMResponse:
         """Invoke the configured LLM provider and return parsed JSON with telemetry.
 
         If `expected_schema` (a Pydantic BaseModel class) is supplied in live LLM mode,
         any schema-validation error triggers a targeted JSON self-repair retry.
+        `known_fields` holds schema fields that the caller fills in, so a model is not failed for leaving them out.
         """
         start = time.perf_counter()
         provider = self.config.provider
@@ -158,18 +183,24 @@ class LLMClient:
                     raise ValueError(f"Unsupported LLM provider: {provider}")
 
                 telemetry = self._record_call(stage, answer, call_started)
+                if self._stop_problem:
+                    raise AnswerUnusable(self._stop_problem)
                 parsed = _extract_json_object(answer[0])
                 if expected_schema is not None and hasattr(expected_schema, "model_validate"):
+                    parsed = {**{k: v for k, v in parsed.items() if k in expected_schema.model_fields}, **(known_fields or {})}
                     expected_schema.model_validate(parsed)
 
                 telemetry.answer_used = True
                 return LLMResponse(raw_text=answer[0], parsed_json=parsed, telemetry=telemetry, source="model")
             except Exception as exc:
                 last_err = exc
-                if attempt >= self.config.max_retries:
+                if attempt >= self.config.max_retries or isinstance(exc, AnswerUnusable):
                     break
                 if isinstance(exc, httpx.HTTPError):
-                    time.sleep(min(4.0, 0.5 * 2**attempt))
+                    delay = _retry_delay(exc, attempt)
+                    if delay is None:
+                        break
+                    time.sleep(delay)
                     continue
                 # Feed schema/JSON parse error back into prompt for self-repair
                 current_prompt = (
@@ -227,25 +258,22 @@ class LLMClient:
 
         payload: dict[str, Any] = {
             "model": self.config.model_name,
-            "seed": self.config.seed,
-            "max_tokens": self.config.max_output_tokens,
+            **self.request_settings(),
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
         }
-        if self.config.temperature is not None:
-            payload["temperature"] = self.config.temperature
-        if self.config.reasoning_effort:
-            payload["reasoning_effort"] = self.config.reasoning_effort
 
         with httpx.Client(timeout=self.config.timeout_seconds) as client:
             resp = client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
             data = resp.json()
 
-        content = data["choices"][0]["message"]["content"] or ""
+        choice = data["choices"][0]
+        content = choice["message"].get("content") or ""
+        self._stop_problem = _DECLINED if choice["message"].get("refusal") else _STOP_PROBLEMS.get(str(choice.get("finish_reason")))
         usage = data.get("usage") or {}
         self._usage_reported = bool(usage)
         in_tok = int(usage.get("prompt_tokens", _estimate_tokens(system_prompt + user_prompt)))
@@ -264,17 +292,15 @@ class LLMClient:
         url = f"{base_url}/messages"
         headers = {
             "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
+            "anthropic-version": "2026-10-21",
             "content-type": "application/json",
         }
         payload = {
             "model": self.config.model_name,
-            "max_tokens": self.config.max_output_tokens,
+            **self.request_settings(),
             "system": system_prompt,
             "messages": [{"role": "user", "content": user_prompt}],
         }
-        if self.config.temperature is not None:
-            payload["temperature"] = self.config.temperature
 
         with httpx.Client(timeout=self.config.timeout_seconds) as client:
             resp = client.post(url, headers=headers, json=payload)
@@ -283,6 +309,7 @@ class LLMClient:
 
         blocks = data.get("content", [])
         content = "\n".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+        self._stop_problem = _STOP_PROBLEMS.get(str(data.get("stop_reason")))
         usage = data.get("usage") or {}
         self._usage_reported = bool(usage)
         in_tok = int(usage.get("input_tokens", _estimate_tokens(system_prompt + user_prompt)))
@@ -307,9 +334,7 @@ class LLMClient:
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {
-                **({"temperature": self.config.temperature} if self.config.temperature is not None else {}),
-                "seed": self.config.seed,
-                "maxOutputTokens": self.config.max_output_tokens,
+                **self.request_settings(),
                 "responseMimeType": "application/json",
             },
         }
@@ -321,11 +346,14 @@ class LLMClient:
 
         candidates = data.get("candidates", [])
         parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
-        content = "\n".join(p.get("text", "") for p in parts)
+        content = "\n".join(p.get("text", "") for p in parts if not p.get("thought"))
+        finish = str(candidates[0].get("finishReason") or "STOP") if candidates else "SAFETY"
+        self._stop_problem = None if finish == "STOP" else _STOP_PROBLEMS.get(finish, _DECLINED)
         usage = data.get("usageMetadata") or {}
         self._usage_reported = bool(usage)
         in_tok = int(usage.get("promptTokenCount", _estimate_tokens(system_prompt + user_prompt)))
-        out_tok = int(usage.get("candidatesTokenCount", _estimate_tokens(content)))
+        # Thinking is billed as output but counted apart from the visible answer.
+        out_tok = int(usage.get("candidatesTokenCount", _estimate_tokens(content))) + int(usage.get("thoughtsTokenCount") or 0)
         version = str(data.get("modelVersion") or self.config.model_name)
         return content, in_tok, out_tok, version
 
@@ -341,10 +369,44 @@ class LLMClient:
         }
 
 
+_CUT_OFF = "the answer was cut off at the token limit"
+_DECLINED = "the model declined to answer"
+_STOP_PROBLEMS = {
+    "max_tokens": _CUT_OFF, "model_context_window_exceeded": _CUT_OFF, "length": _CUT_OFF, "MAX_TOKENS": _CUT_OFF,
+    "refusal": _DECLINED, "content_filter": _DECLINED,
+}
+
+
+def _retry_delay(exc: httpx.HTTPError, attempt: int) -> float | None:
+    """Seconds to wait before asking again, or None when the provider would only repeat its answer."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        if status == 429:
+            try:
+                wait = float(exc.response.headers.get("retry-after", ""))
+            except ValueError:
+                wait = 10.0 * 2**attempt
+            return min(60.0, max(0.5, wait))
+        if status < 500 and status not in {408, 409}:
+            return None
+    return min(4.0, 0.5 * 2**attempt)
+
+
+def _error_code(response: httpx.Response) -> str:
+    """The provider's short error name, such as authentication_error. Its message is left out, because it can repeat input."""
+    try:
+        error = response.json()["error"]
+        names = [error.get(key) for key in ("code", "status", "type")]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return ""
+    return next((n for n in names if isinstance(n, str) and re.fullmatch(r"[A-Za-z_]{3,60}", n)), "")
+
+
 def _safe_error(exc: Exception | None) -> str:
     """Describe a provider failure without echoing request headers, URLs or prompt content."""
     if isinstance(exc, httpx.HTTPStatusError):
-        return f"HTTP {exc.response.status_code} from provider"
+        code = _error_code(exc.response)
+        return f"HTTP {exc.response.status_code} from provider" + (f" ({code})" if code else "")
     if isinstance(exc, httpx.HTTPError):
         return exc.__class__.__name__
     return f"{exc.__class__.__name__}: {str(exc).splitlines()[0][:160] if str(exc) else ''}"
@@ -382,6 +444,7 @@ class ScriptedMockLLMClient(LLMClient):
         user_prompt: str,
         local_context: dict[str, Any] | None = None,
         expected_schema: type[Any] | None = None,
+        known_fields: dict[str, Any] | None = None,
     ) -> LLMResponse:
         queue = self._queues.get(stage)
         if not queue:  # Behaves like a real provider that stops answering.

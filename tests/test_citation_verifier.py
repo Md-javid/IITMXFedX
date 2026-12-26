@@ -106,3 +106,10 @@ def test_citation_verifier_strips_hallucinated_ids_and_penalizes_confidence():
     assert any(
         ev.event_type == "INVALID_CITATION_BLOCKED" for ev in store.security_events()
     )
+
+
+def test_a_retrieved_id_inside_the_sentence_is_a_citation_and_an_invented_one_is_not():
+    store = _make_store_with_ev001()
+    claim = {"primary_root_cause": "Field package_weight_kg is missing (EV-001), see also EV-099.", "root_cause_evidence_ids": ["EV-001"]}
+    _, _, _, unsupported = EvidenceCitationVerifier.verify_claims(claim, store, own_names=set())
+    assert unsupported == ["ev-099"]

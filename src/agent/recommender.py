@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import textwrap
 from typing import Any
 
 from pydantic import ValidationError
@@ -76,8 +77,8 @@ class RemediationRecommender:
             self._record(store, violation, ["OUTPUT_POLICY_GUARD"], RiskLevel.CRITICAL)
 
         def texts(value: Any, limit: int = 3) -> list[str]:
-            items = [" ".join(v.split())[:300] for v in value if isinstance(v, str) and v.strip()] if isinstance(value, list) else []
-            return [f"{v.rstrip('.')}. ({_MODEL_NOTE.rstrip('.')})" for v in items[:limit]]
+            items = [textwrap.shorten(v, 400, placeholder=" …") for v in value if isinstance(v, str) and v.strip()] if isinstance(value, list) else []
+            return [f"{v if v.endswith('…') else v.rstrip('.') + '.'} ({_MODEL_NOTE.rstrip('.')})" for v in items[:limit]]
 
         risk = safe.get("risk_assessment") if isinstance(safe.get("risk_assessment"), dict) else {}
         plan["risk_assessment"]["risk_factors"] += texts(safe.get("additional_risks") or risk.get("risk_factors"))

@@ -1,7 +1,7 @@
 # Evaluation
 
 How well the agent does on incidents it was not built around, how that was measured, and where the measurement is weak.
-All results use the deterministic engine (`local_analytical`), so anyone can repeat them without a key or a network.
+All scores use the deterministic engine (`local_analytical`), so anyone can repeat them without a key or a network.
 
 ```bash
 python -m src.main evaluate blind      # or: dev, holdout, formats. Exits with 1 if any incident is missed
@@ -64,17 +64,46 @@ anything new. Quote the first-run table.
 
 ## With a language model
 
+### Hosted: `gemini-3.5-flash-lite`
+
+All five sample incidents, medium thinking, seed 42, on 2026-12-26. Results: [submission/incidents_gemini](../submission/incidents_gemini).
+
+| | Result |
+|---|---|
+| Model calls | 37, all answered |
+| Tokens | 97,768 in, 31,446 out |
+| Agreed with the engine's diagnosis | 5 of 5 |
+| Cause, final confidence and fix steps | The same as without the model. A model cannot change the cause or the fix, or raise this confidence |
+| Severity | The same in all five, but a model could change it, because it comes from the first triage |
+| First triage | The model's own. In scenario 05 it said "undecided" where the engine said "real incident". In the other four it was more confident than the engine (0.95 against 0.64 to 0.78) |
+| Statement not accepted | 1 of 5. In scenario 04 the check on names took "self-resolved" for a component |
+| Most useful addition | In scenario 01 it saw that a second field had changed type, so the engine's fix alone would leave an error in place |
+| Weakest addition | In the same incident, a log search with wrong quotation marks that could miss the errors it looks for |
+
+How these runs came about, because it affects what they can show:
+
+- `gemini-3.8-flash` was the first choice. It did not answer in time on that day, so a smaller model was used.
+- The first real runs exposed two faults in this repository: long notes were cut in the middle of a word, and a sentence that
+  named its evidence, such as "(EV-001)", was rejected. Both were fixed, and the five were run again with the same settings.
+- Three of the published runs were repeated because the service was slow and our own time limit had stopped them.
+
+These incidents are ones the engine already solves, so they show that a model can add useful points. They do not show that it
+improves accuracy. The first-run score to quote is still 32 of 50. Anthropic and OpenAI are covered by tests with stand-ins,
+and were not run against the real services.
+
+### Local: `qwen3:4b`
+
 One sample incident (scenario 01) was run once with a small local model as reviewer: `qwen3:4b` through Ollama, on a laptop CPU.
 
 | Stage | What the model did | Effect |
 |---|---|---|
-| Detect | Gave an answer that broke the data contract | Rejected. The engine's result was used, and the failure recorded |
+| Detect | Gave an answer that broke the data contract. At that time the contract required a field the prompt did not ask for, so no model could have passed. Fixed since | Rejected. The engine's result was used, and the failure recorded |
 | Investigate | Chose sources in five steps | Used |
 | Diagnose | Agreed with the cause, with valid citations | Cause and confidence unchanged |
 | Recommend | Did not answer within 150 seconds | The engine's plan was used, and the failure recorded |
 
 The run took 13 minutes, against less than a second without a model. It shows that a weak or slow model does not break an
-investigation. It says nothing about whether a model improves the results. Hosted models were not tried.
+investigation. It says nothing about whether a model improves the results.
 
 ## What counts as a pass
 

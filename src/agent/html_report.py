@@ -855,7 +855,7 @@ def render_interactive_html_report(
         <h3>Usage Declaration &amp; Reproducibility</h3>
         <p class="mono small muted">
           Provider: {_e(usage.model_provider)} &bull; Model: {_e(usage.model_name)} ({_e(usage.model_version)}) &bull;
-          Seed: {usage.seed} &bull; Temp: {usage.temperature} &bull; Config SHA-256: {_e(usage.config_sha256[:16])}... &bull; {_e(accounting)}
+          Settings: {_e(usage.settings_text)} &bull; Config SHA-256: {_e(usage.config_sha256[:16])}... &bull; {_e(accounting)}
         </p>
         <table>
           <thead><tr><th>Stage</th><th class="num">Model calls</th><th class="num">Engine calls</th><th class="num">In Tok</th><th class="num">Out Tok</th><th class="num">Total</th><th class="num">Tools</th><th class="num">Latency</th></tr></thead>

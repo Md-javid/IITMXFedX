@@ -12,7 +12,8 @@ Then it stops. A person decides, and a person applies the change through the org
 Two decisions shape everything else:
 
 - **Deterministic first.** A causal engine finds the cause from evidence. The same evidence always gives the same answer,
-  offline and without a key. A language model is optional. It reviews the result and can only make it more careful.
+  offline and without a key. A language model is optional. It writes the first triage,
+  including severity, and reviews the rest. It cannot change the cause or the fix, or raise the diagnosis confidence.
 - **Rules live in code.** No safety property depends on a prompt being obeyed.
 
 ![Architecture](architecture.svg)
@@ -108,15 +109,15 @@ synthetic and written by the author of the engine, which is the main weakness of
 
 ## 8. Reproducibility and limits
 
-Each run writes a usage declaration: provider, model and version, seed, temperature, prompt versions with hashes,
-configuration hash, tokens, tool calls, time, and external services. With the default engine there are no model calls, and the
+Each run writes a usage declaration: provider, model and version, seed, the settings sent to a model, prompt versions with
+hashes, configuration hash, tokens, tool calls, time, and external services. With the default engine there are no model calls, and the
 declaration says so.
 
 | Not done yet | Consequence |
 |---|---|
 | Google Cloud connectors were not run against a real project | Demonstrated on exported evidence |
 | Compose setup was not run. CI only builds and starts the container image | Run from source with Python 3.11 |
-| Hosted model providers were not tried | One local model was tried |
+| Only one hosted model reviewed the samples (`gemini-3.5-flash-lite`) | Useful additions seen, better accuracy not shown |
 | No incident from a real platform was available | Accuracy on real incidents is unknown |
 
 **Path to production.** First, shadow mode: attach the viewer-only identity, investigate real alerts and compare the packages

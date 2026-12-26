@@ -15,8 +15,8 @@ llm:
   model_version: "2026.12-deterministic"
   temperature: 0.0
   seed: 42
-  max_output_tokens: 2048
-  timeout_seconds: 60
+  max_output_tokens: 16000
+  timeout_seconds: 180
   max_retries: 2
   base_url: null
 

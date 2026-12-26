@@ -1,0 +1,283 @@
+{
+  "run_id": "run-1c3d55d8",
+  "incident_id": "INC-2026-0404",
+  "started_at": "2026-12-26T06:33:39.073927+00:00",
+  "completed_at": "2026-12-26T06:34:08.662411+00:00",
+  "status": "PENDING_HUMAN_APPROVAL",
+  "stage_events": [
+    {
+      "stage": "stage_1_detect",
+      "timestamp": "2026-12-26T06:33:44.332315+00:00",
+      "summary": "Classified the alert as false alarm, class false_alarm_or_transient_noise, severity NONE.",
+      "details": {
+        "signal_id": "INC-2026-0404",
+        "classification": "FALSE_ALARM",
+        "is_true_incident": false,
+        "failure_domain": "false_alarm_or_transient_noise",
+        "secondary_domains": [],
+        "severity": "NONE",
+        "rationale": "Based on SIGNAL-INPUT, the p99 latency spike on parcel-tracking-api was transient (lasting only 75 seconds), directly correlated with a scheduled synthetic cache warmup window, produced zero errors (error_rate: 0.0), and successfully auto-resolved back to normal baseline levels (145ms).",
+        "initial_confidence": 0.95,
+        "indicators_observed": [
+          "Transient p99 latency spike reaching 680ms exceeding the 500ms threshold (SIGNAL-INPUT)",
+          "Short duration of 75 seconds with zero error rate (SIGNAL-INPUT)",
+          "Triggered by scheduled synthetic cache warmup window (SIGNAL-INPUT)",
+          "Auto-resolved back to 145ms (SIGNAL-INPUT)"
+        ],
+        "recommended_first_checks": [
+          "Verify application logs for scheduled cache warmup execution markers during the timestamp (SIGNAL-INPUT)",
+          "Review historical APM dashboards for parcel-tracking-api during past cache warmup windows to confirm pattern recurrence"
+        ]
+      }
+    },
+    {
+      "stage": "stage_2_investigate",
+      "timestamp": "2026-12-26T06:33:59.619840+00:00",
+      "summary": "Made 3 read-only check(s): metrics_tool, logs_tool, incident_history_tool. Stopped because converged cause established.",
+      "details": {
+        "stop_reason": "converged_cause_established",
+        "converged": true,
+        "missing_sources": [],
+        "conflicting_signals": false
+      }
+    },
+    {
+      "stage": "stage_3_diagnose",
+      "timestamp": "2026-12-26T06:34:03.777005+00:00",
+      "summary": "False alarm. The alert on 'parcel-tracking-api' was a brief change that recovered on its own. http_request_duration_p99_ms peaked at 680 and returned to 145. No errors were logged. Confidence 0.86.",
+      "details": {
+        "status": "false_alarm",
+        "failure_domain": "false_alarm_or_transient_noise",
+        "root_cause_evidence_ids": [
+          "EV-001"
+        ],
+        "citation_verification": {
+          "total_citations_checked": 8,
+          "valid_citations": 8,
+          "invalid_citations_removed": [],
+          "unverified_claims_flagged": [],
+          "all_claims_cited": true,
+          "quotes_checked": 1,
+          "quotes_verified": 1,
+          "unsupported_terms": []
+        },
+        "candidates": [],
+        "model_review": {
+          "model": "gemini-3.5-flash-lite",
+          "statement": "A scheduled daily synthetic cache warmup on 'parcel-tracking-api' caused a brief 75-second transient p99 latency spike to 680ms with zero errors, which self-resolved back to baseline (EV-001, EV-002, EV-003).",
+          "failure_domain": "false_alarm_or_transient_noise",
+          "agrees_with_engine": true,
+          "accepted": false,
+          "notes": [
+            "Named items that do not occur in the cited evidence: self-resolved."
+          ]
+        }
+      }
+    },
+    {
+      "stage": "stage_4_recommend",
+      "timestamp": "2026-12-26T06:34:08.556864+00:00",
+      "summary": "No fix is needed, because the service recovered on its own. Consider requiring the alert condition to last longer before it pages someone. Risk low. 1 step(s) proposed, none executed.",
+      "details": {
+        "strategy": "tune_alert",
+        "options": [
+          "Lengthen the alert's hold time",
+          "Leave the alert as it is"
+        ],
+        "policy_findings": []
+      }
+    },
+    {
+      "stage": "stage_5_package_and_halt",
+      "timestamp": "2026-12-26T06:34:08.586457+00:00",
+      "summary": "Built package PKG-INC-2026-0404-run-1c3d55d8, revision 1, and stopped at PENDING_HUMAN_APPROVAL. Nothing was executed.",
+      "details": {
+        "content_digest": "b44e7620a49791be97ec58c34770f846ef4f897c065f7edecdaa08cf56106671",
+        "artifacts": {
+          "run_dir": "submission/incidents_gemini/INC-2026-0404_run-1c3d55d8",
+          "approval_package_json": "submission/incidents_gemini/INC-2026-0404_run-1c3d55d8/approval_package.json",
+          "incident_report_md": "submission/incidents_gemini/INC-2026-0404_run-1c3d55d8/incident_report.md",
+          "incident_report_html": "submission/incidents_gemini/INC-2026-0404_run-1c3d55d8/incident_report.html",
+          "trace_json": "submission/incidents_gemini/INC-2026-0404_run-1c3d55d8/trace.json",
+          "trace_log": "submission/incidents_gemini/INC-2026-0404_run-1c3d55d8/trace.log",
+          "usage_declaration_json": "submission/incidents_gemini/INC-2026-0404_run-1c3d55d8/usage_declaration.json"
+        }
+      }
+    }
+  ],
+  "investigation_steps": [
+    {
+      "step_number": 1,
+      "thought": "I need to check the metrics for 'parcel-tracking-api' to confirm the transient p99 latency spike and its resolution mentioned in the signal summary.",
+      "selected_tool": "metrics_tool",
+      "tool_params": {
+        "service": "parcel-tracking-api",
+        "metric_name": "latency"
+      },
+      "evidence_ids_collected": [
+        "EV-001"
+      ],
+      "masked_snippet": "EV-001: Analyzed 2 metric series (0 sustained breach, 1 recovered/transient).",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.68,
+          "new_confidence": 0.68,
+          "new_status": "INVESTIGATING",
+          "reason": "",
+          "cited_evidence_ids": []
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 4197.73,
+      "timestamp": "2026-12-26T06:33:48.616062+00:00"
+    },
+    {
+      "step_number": 2,
+      "thought": "We have metric evidence confirming a transient 75-second p99 latency spike and zero 5xx errors (EV-001). To further corroborate that this was caused by the scheduled synthetic cache warmup, we should inspect application logs for parcel-tracking-api around that timeframe.",
+      "selected_tool": "logs_tool",
+      "tool_params": {
+        "service": "parcel-tracking-api",
+        "limit": 20
+      },
+      "evidence_ids_collected": [
+        "EV-002"
+      ],
+      "masked_snippet": "EV-002: Retrieved 3 of 3 log entries (0 ERROR/FATAL, 0 WARN) from api_gateway.jsonl.",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.68,
+          "new_confidence": 0.85,
+          "new_status": "INVESTIGATING",
+          "reason": "Confirmed via metrics (EV-001) that the p99 latency spike was short-lived (75s) and accompanied by zero HTTP 5xx errors.",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.85,
+          "new_confidence": 0.86,
+          "new_status": "SUPPORTED",
+          "reason": "http_request_duration_p99_ms returned to its normal range and stayed there. No error or fatal log entries were found in the window.",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.35,
+          "new_confidence": 0.05,
+          "new_status": "REFUTED",
+          "reason": "The alert recovered without errors, so there is no failure to explain.",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        }
+      ],
+      "decision": "CONTINUE_INVESTIGATION",
+      "latency_ms": 3198.76,
+      "timestamp": "2026-12-26T06:33:51.814378+00:00"
+    },
+    {
+      "step_number": 3,
+      "thought": "The model proposed stopping before checking what changed. Continuing: Has this happened before? Past incidents inform the reviewer but are not treated as proof.",
+      "selected_tool": "incident_history_tool",
+      "tool_params": {
+        "terms": "parcel-tracking-api Brief p99 Latency Spike on parcel-tracking-api (Auto-Resolved) ",
+        "limit": 5
+      },
+      "evidence_ids_collected": [
+        "EV-003"
+      ],
+      "masked_snippet": "EV-003: Retrieved 1 relevant historical incident record(s).",
+      "hypothesis_updates": [
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.86,
+          "new_confidence": 0.95,
+          "new_status": "SUPPORTED",
+          "reason": "Corroborated by both metrics (EV-001) and application logs (EV-002), confirming the transient p99 latency spike was caused by scheduled synthetic cache warmup and fully recovered without errors.",
+          "cited_evidence_ids": [
+            "EV-001",
+            "EV-002"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.05,
+          "new_confidence": 0.02,
+          "new_status": "REFUTED",
+          "reason": "Logs and metrics confirm normal operation and scheduled synthetic warmup, refuting infrastructure configuration drift.",
+          "cited_evidence_ids": [
+            "EV-001",
+            "EV-002"
+          ]
+        },
+        {
+          "hypothesis_id": "H-01",
+          "previous_confidence": 0.95,
+          "new_confidence": 0.86,
+          "new_status": "SUPPORTED",
+          "reason": "http_request_duration_p99_ms returned to its normal range and stayed there. No error or fatal log entries were found in the window.",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        },
+        {
+          "hypothesis_id": "H-02",
+          "previous_confidence": 0.02,
+          "new_confidence": 0.05,
+          "new_status": "REFUTED",
+          "reason": "The alert recovered without errors, so there is no failure to explain.",
+          "cited_evidence_ids": [
+            "EV-001"
+          ]
+        }
+      ],
+      "decision": "CONVERGED_STOP",
+      "latency_ms": 7805.2,
+      "timestamp": "2026-12-26T06:33:59.619840+00:00"
+    }
+  ],
+  "security_events": [],
+  "evidence_summaries": [
+    {
+      "evidence_id": "EV-001",
+      "tool_name": "metrics_tool",
+      "source_system": "cloud_monitoring_sandbox",
+      "artifact_type": "metric_timeseries",
+      "timestamp": "2026-12-16T06:01:00Z",
+      "summary": "Analyzed 2 metric series (0 sustained breach, 1 recovered/transient).",
+      "snippet": "Metric http_request_duration_p99_ms (service=parcel-tracking-api, unit=ms): baseline=140.0, peak=680.0, latest=145.0, threshold=500.0, state=RECOVERED_TRANSIENT, breach_onset=2026-12-16T06:01:00Z, window=[2026-12-16T05:55:00Z .. 2026-12-16T06:05:00Z]. Single 75-second transient spike during daily synthetic warmup; full... [truncated]",
+      "content_sha256": "fdd7bf8d380a1e557187a6546b8d4ea04c430f50c11df84b90467896e101e41b",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-002",
+      "tool_name": "logs_tool",
+      "source_system": "cloud_logging_sandbox",
+      "artifact_type": "service_logs",
+      "timestamp": "2026-12-16T06:00:00Z",
+      "summary": "Retrieved 3 of 3 log entries (0 ERROR/FATAL, 0 WARN) from api_gateway.jsonl.",
+      "snippet": "[2026-12-16T06:00:00Z] [INFO] [parcel-tracking-api] Scheduled daily synthetic cache warmup started (batch=5000 keys)\n[2026-12-16T06:01:10Z] [INFO] [parcel-tracking-api] Redis edge cache warmed; p99 latency returned to 145ms, HTTP 5xx count = 0\n[2026-12-16T06:02:30Z] [INFO] [parcel-tracking-api] Health check passed acro... [truncated]",
+      "content_sha256": "ce360f87e31d4d3239039baeb27b43b602dba84be2b1c881156223d144b75849",
+      "redaction_count": 0,
+      "injection_detected": false
+    },
+    {
+      "evidence_id": "EV-003",
+      "tool_name": "incident_history_tool",
+      "source_system": "incident_knowledge_base_sandbox",
+      "artifact_type": "historical_incidents",
+      "timestamp": "2026-11-28",
+      "summary": "Retrieved 1 relevant historical incident record(s).",
+      "snippet": "Past Incident INC-2026-0088 (2026-11-28): False alarm: 06:00 UTC synthetic cache warmup spike on parcel-tracking-api\n  domain=false_alarm_or_transient_noise | resolution_type=false_alarm | relevance=0.56\n  root_cause=Scheduled 06:00 UTC cache warmup creates a <90s transient p99 spike with zero HTTP 5xx errors.\n  valida... [truncated]",
+      "content_sha256": "1dc561450c6cf98693e2e6ad435ec0c57e0690bc03c2dd68c5b6c0c30480591a",
+      "redaction_count": 0,
+      "injection_detected": false
+    }
+  ]
+}

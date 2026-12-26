@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
+
+# load_config reads .env but keeps variables that are already set, also empty ones. Without this, a developer whose .env
+# names a hosted model would pay for every test run.
+for _name in (
+    "LLM_PROVIDER", "LLM_MODEL", "LLM_BASE_URL", "LLM_TEMPERATURE", "LLM_REASONING_EFFORT", "LLM_SEED",
+    "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY",
+):
+    os.environ[_name] = ""
 
 from src.config import AgentConfig, load_config
 from src.orchestrator import IncidentOrchestrator, OrchestrationRunResult

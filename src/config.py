@@ -31,13 +31,13 @@ class LLMConfig(BaseModel):
     ] = "local_analytical"
     model_name: str = "local-analytical-v1"
     model_version: str = "2026.12-deterministic"
-    temperature: float | None = Field(default=0.0, ge=0.0, le=2.0, description="Null omits it, for models that reject the parameter")
+    temperature: float | None = Field(default=0.0, ge=0.0, le=2.0, description="Sent to OpenAI-compatible servers only, because hosted reasoning models reject it. Null omits it")
     seed: int = 42
-    max_output_tokens: int = Field(default=2048, ge=128)
-    timeout_seconds: int = Field(default=60, ge=5)
+    max_output_tokens: int = Field(default=16000, ge=128, description="Includes the tokens a model spends on thinking")
+    timeout_seconds: int = Field(default=180, ge=5)
     max_retries: int = Field(default=2, ge=0)
     base_url: str | None = None
-    reasoning_effort: str | None = Field(default=None, description="Sent to OpenAI-compatible providers when set, for example none, low or high")
+    reasoning_effort: str | None = Field(default=None, description="How much a model may think, for example low, medium or high. Null keeps the provider's default")
 
 
 class InvestigationConfig(BaseModel):

@@ -57,7 +57,7 @@ The second command shows 16 of 16. **Say that the first run scored 11 of 16**, a
 |---|---|
 | Can it change anything? | No. There is no component that could. Tools that write cannot be registered |
 | Is it hard-coded to these incidents? | No. `src/knowledge/mechanisms.yaml` describes kinds of failure. Run one of your own |
-| Which model does it use? | None by default. A model can be added as a reviewer that can only make the result more careful |
+| Which model does it use? | None by default. A model can be added. It writes the first triage and reviews the rest, but cannot change the cause or the fix. Five reviewed samples: `submission/incidents_gemini` |
 | How accurate is it? | 32 of 50 at first sight, 11 of 16 on the latest set. Every answer at confidence 0.75 or above was right (22 of 22). All incidents were synthetic |
 | What happens when it is wrong? | 16 of the 18 misses said "not established". Two named a wrong cause at confidence 0.62, which is why a person decides |
 | What is not finished? | It has not read a real Google Cloud project. The container image is built and started in CI, but the Compose setup has not been run |

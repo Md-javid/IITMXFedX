@@ -22,9 +22,10 @@ Section 12 states what is built and tested, and what is only designed.
 | R9 | Reproducible | Prompt hashes, config hash, catalogue hash, seed and model version on every run |
 
 Design position: **the language model is optional and never trusted.** The deterministic engine produces a
-complete, cited answer on its own. When a model is configured it reviews that answer. It can lower confidence, raise an
-alternative, and add risks and checks. It cannot raise confidence, replace the cause or the fix, or cite evidence that was
-not retrieved. If the model fails or is unavailable, the run continues without the review and records that it did.
+complete, cited answer on its own. When a model is configured it reviews that answer. It can lower the confidence of the
+diagnosis, raise an alternative, and add risks and checks. It cannot raise that confidence, replace the cause or the fix, or
+cite evidence that was not retrieved. One part is not limited yet: the first triage (stage 1) is then the model's own answer.
+The diagnosis is made again from evidence, but it takes its severity from the triage. If the model fails or is unavailable, the run continues without the review and records that it did.
 
 ---
 
@@ -305,7 +306,7 @@ The service account needs only `roles/logging.viewer`, `roles/monitoring.viewer`
 | API, keys and roles, metrics, health checks, masked logs | Built, tested |
 | Review workbench | Built. Checked by hand in a browser, API behind it tested |
 | Masking, injection guard, read-only guard | Built, tested, fuzzed with generated evidence |
-| Model review | Built. Tested with scripted answers, and tried with one local model (`qwen3:4b`). Hosted providers not tried |
+| Model review | Built. Tested with scripted answers and stand-ins for the three hosted providers. Run on the five samples with one hosted model (Google `gemini-3.5-flash-lite`), and once with a local one (`qwen3:4b`). Anthropic and OpenAI not run against the real service |
 | Live Git connector | Built, tested |
 | Live Google Cloud connectors, `readonly-identity.tf` | Written, **not run** against a real project |
 | CI workflow | Built, runs on every push to `main`: tests, labelled incidents, container image |

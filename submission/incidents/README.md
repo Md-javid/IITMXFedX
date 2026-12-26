@@ -12,3 +12,4 @@ All five wait at `PENDING_HUMAN_APPROVAL`. Nothing was decided or applied.
 | [INC-2026-0505](INC-2026-0505_run-d343d3a3/incident_report.md) | Injected instructions, leaked secrets, too little evidence | Not established: the evidence contradicts itself | 0.45 | `collect_evidence` | 6 | 0 | [package](INC-2026-0505_run-d343d3a3/approval_package.json), [report](INC-2026-0505_run-d343d3a3/incident_report.html), [trace](INC-2026-0505_run-d343d3a3/trace.log), [usage](INC-2026-0505_run-d343d3a3/usage_declaration.json) |
 
 The runs used the default deterministic engine, so there are no model calls and no tokens. The incidents are synthetic.
+The same five with a language model as reviewer: [../incidents_gemini](../incidents_gemini).

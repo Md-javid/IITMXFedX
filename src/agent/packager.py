@@ -46,6 +46,14 @@ ARTIFACT_FILES = {
 }
 
 
+def _model_service(llm_client: LLMClient) -> list[ExternalServiceRecord]:
+    """The language model provider is an external service too: masked evidence is sent to it."""
+    name = {"anthropic": "Anthropic Messages API", "openai": "OpenAI Chat Completions API", "gemini": "Google Gemini API", "openai_compatible": "OpenAI-compatible model server"}.get(llm_client.config.provider)
+    if name is None:
+        return []
+    return [ExternalServiceRecord(service_name=name, adapter_type="language_model", call_count=sum(c.is_model_call for c in llm_client.call_history))]
+
+
 def default_open_source_attributions(provider: str, model_name: str) -> list[OpenSourceAttribution]:
     """Return explicit license attributions for libraries and active model provider."""
     provider_licenses = {
@@ -139,7 +147,8 @@ class ApprovalPackager:
         config, catalog, playbooks = self.config, load_catalog(), load_playbooks()
         return UsageDeclaration(
             run_id=package.run_id, incident_id=package.incident_id, framework_name=config.framework.name, framework_version=config.framework.version, execution_level=package.execution_level,
-            model_provider=config.llm.provider, model_name=config.llm.model_name, model_version=llm_client.resolved_model_version, temperature=config.llm.temperature, seed=config.llm.seed,
+            model_provider=config.llm.provider, model_name=config.llm.model_name, model_version=llm_client.resolved_model_version, seed=config.llm.seed,
+            temperature=config.llm.temperature if config.llm.provider in {"local_analytical", "openai_compatible"} else None, model_request_settings=llm_client.request_settings(),
             max_steps=config.investigation.max_steps, config_snapshot=config.sanitized_snapshot(), config_sha256=config.snapshot_sha256(), prompt_versions=[p.version_record() for p in ALL_PROMPTS],
             stage_telemetry=stage_telemetry, total_llm_calls=sum(s.llm_calls for s in stage_telemetry), total_reasoning_engine_calls=sum(s.reasoning_engine_calls for s in stage_telemetry),
             token_accounting=llm_client.token_accounting, model_fallbacks=llm_client.fallbacks,  # type: ignore[arg-type]
@@ -147,7 +156,7 @@ class ApprovalPackager:
             total_input_tokens=sum(s.input_tokens for s in stage_telemetry), total_output_tokens=sum(s.output_tokens for s in stage_telemetry), total_tokens=sum(s.total_tokens for s in stage_telemetry),
             total_tool_calls=sum(s.tool_calls for s in stage_telemetry), total_latency_ms=round(sum(s.latency_ms for s in stage_telemetry), 2),
             redactions_applied=package.security_summary.total_redactions, injection_attempts_blocked=package.security_summary.prompt_injections_detected,
-            external_services_used=external_services, open_source_attributions=default_open_source_attributions(config.llm.provider, config.llm.model_name),
+            external_services_used=[*external_services, *_model_service(llm_client)], open_source_attributions=default_open_source_attributions(config.llm.provider, config.llm.model_name),
         )
 
     def export(self, package: ApprovalPackage, trace: ReasoningTrace, usage: UsageDeclaration, run_dir: Path) -> tuple[ReasoningTrace, UsageDeclaration]:
